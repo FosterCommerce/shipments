@@ -31,7 +31,7 @@ When a shipment reaches `shipped`, the plugin advances its Commerce order to the
 
 `cancelled` is written for you when an order enters a status listed under **Shipments -> Settings -> General -> Order statuses that cancel shipments**. Moving the order back out restores those shipments; see [what the order's status does to shipments](./status-transitions.md#what-the-orders-status-does-to-shipments).
 
-While **Shipments -> Settings -> General -> Lock orders in fulfillment** is on, a status listed under **Shipment statuses that lock orders** locks a completed order's line items and total; see [status transitions](./status-transitions.md#what-a-locking-status-does-to-the-order).
+While **Shipments -> Settings -> General -> Lock orders in fulfillment** is on, a status listed under **Shipment statuses that lock orders** locks a completed order's line items and total, and that shipment's line items; see [status transitions](./status-transitions.md#what-a-locking-status-does-to-the-order).
 
 No status requires any field. You can move a shipment to `shipped` with or without a tracking number; tracking, carrier, and service are always optional.
 

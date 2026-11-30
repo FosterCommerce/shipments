@@ -1020,6 +1020,9 @@ class Shipments extends Component
 				$saved[] = $shipment;
 			}
 
+			// Recompute the under-allocation flag, since each shipment save ran before its line items existed
+			Plugin::getInstance()->getTrackedOrders()->recomputeUnderAllocation($order);
+
 			$transaction->commit();
 		} catch (Throwable $throwable) {
 			$transaction->rollBack();

@@ -8,6 +8,13 @@
 	@var statusOptions array<string, string>
 #}
 
+{% macro label(orderLineItem) %}
+	<strong>{{ orderLineItem.description ?: orderLineItem.snapshot.title ?? orderLineItem.sku ?: orderLineItem.id }}</strong>
+	{% if orderLineItem.sku %}
+		<br><code class="light">{{ orderLineItem.sku }}</code>
+	{% endif %}
+{% endmacro %}
+
 {% set fullPageForm = true %}
 
 {% set statusSelectOptions = [] %}
@@ -246,12 +253,15 @@
 	{# Line items tab #}
 	{# Editing is gated to enabled, non-trashed shipments: a disabled or trashed shipment's line
 	   items don't count toward allocation, so the "available" math and overflow guard would be
-	   incoherent. In that state the tab is read-only. #}
-	{% set lineItemsEditable = shipment.enabled and not shipment.trashed %}
+	   incoherent. A shipment with a status that locks orders is read-only too. #}
+	{% import _self as lineItemMacros %}
+	{% set lineItemsEditable = shipment.enabled and not shipment.trashed and not lineItemsLocked %}
 	<div id="line-items" class="hidden">
 		{% if shipment.lineItems|length %}
 			{% if lineItemsEditable %}
 				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.adjustIntro'|t('shipments') }}</p>
+			{% elseif lineItemsLocked %}
+				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.lockedInFulfillment'|t('shipments', { status: shipment.statusEnum.label() }) }}</p>
 			{% else %}
 				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.readOnlyNote'|t('shipments') }}</p>
 			{% endif %}
@@ -279,10 +289,7 @@
 							<tr data-line-item-id="{{ shipmentLineItem.lineItemId }}">
 								<td>
 									{% if orderLineItem %}
-										<strong>{{ orderLineItem.description ?? orderLineItem.snapshot.title ?? orderLineItem.sku ?? orderLineItem.id }}</strong>
-										{% if orderLineItem.sku %}
-											<br><code class="light">{{ orderLineItem.sku }}</code>
-										{% endif %}
+										{{ lineItemMacros.label(orderLineItem) }}
 										<br><span class="light shipments-line-item-id-hint">{{ 'shipmentEdit.lineItems.lineItemId'|t('shipments') }}: <code>{{ shipmentLineItem.lineItemId }}</code></span>
 									{% else %}
 										<code>#{{ shipmentLineItem.lineItemId }}</code>
@@ -301,6 +308,28 @@
 								{% endif %}
 							</tr>
 						{% endfor %}
+
+						{# List the order's unallocated line items, so staff can add them to this shipment #}
+						{% if lineItemsEditable %}
+							{% set shipmentLineItemIds = shipment.lineItems|column('lineItemId') %}
+							{% for orderLineItem in order.getLineItems() %}
+								{% set unallocatedQty = unallocatedPool[orderLineItem.id] ?? 0 %}
+								{% if unallocatedQty > 0 and orderLineItem.id not in shipmentLineItemIds %}
+									<tr data-line-item-id="{{ orderLineItem.id }}">
+										<td>
+											{{ lineItemMacros.label(orderLineItem) }}
+											<br><span class="light shipments-line-item-id-hint">{{ 'shipmentEdit.lineItems.unallocated'|t('shipments') }}</span>
+										</td>
+										<td>{{ unallocatedQty }}</td>
+										<td>
+											<input type="number" class="text shipments-line-item-qty" min="0" max="{{ unallocatedQty }}" step="1"
+												name="lineItems[{{ orderLineItem.id }}]" value="0"
+												data-line-item-id="{{ orderLineItem.id }}">
+										</td>
+									</tr>
+								{% endif %}
+							{% endfor %}
+						{% endif %}
 					</tbody>
 				</table>
 

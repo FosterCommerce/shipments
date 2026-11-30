@@ -84,6 +84,7 @@ class ShipmentsController extends Controller
 			'statusHistory' => $statusHistory,
 			'deliveryTab' => $this->deliveryVariables($shipment, $plugin),
 			'unallocatedPool' => $plugin->shipmentLineItems->remainingPoolFor($order),
+			'lineItemsLocked' => $plugin->getSettings()->isLockingStatus($shipment->getStatus()),
 			'isSplitOrder' => $plugin->shipments->countActiveForOrder((int) $order->id) > 1,
 			'deliveryAddress' => $this->addressWithFullName($order->getShippingAddress() ?? $order->getEstimatedShippingAddress()),
 			'title' => Craft::t(Plugin::HANDLE, 'shipmentEdit.titleWithReference', [
@@ -262,6 +263,13 @@ class ShipmentsController extends Controller
 		// them has no coherent meaning; the edit UI is read-only in that state.
 		if ($shipment->trashed || ! $shipment->enabled) {
 			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.enabledOnly'));
+		}
+
+		// Staff may have picked, packed or shipped this shipment's units
+		if ($plugin->getSettings()->isLockingStatus($shipment->getStatus())) {
+			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedInFulfillment', [
+				'status' => $shipment->getStatusEnum()->label(),
+			]));
 		}
 
 		$postedLineItems = $this->request->getBodyParam('lineItems', []);

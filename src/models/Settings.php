@@ -129,6 +129,11 @@ class Settings extends Model
 	 */
 	public array $shipmentStatusesToLockOrders = self::ORDER_LOCKING_STATUSES;
 
+	public function isLockingStatus(?string $status): bool
+	{
+		return $this->lockOrdersInFulfillment && in_array($status, $this->shipmentStatusesToLockOrders, true);
+	}
+
 	public function validateAutoAdvanceOrderStatusHandle(string $attribute): void
 	{
 		$handle = $this->{$attribute};

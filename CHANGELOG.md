@@ -5,9 +5,10 @@
 ## Unreleased
 
 ### Added
-- Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status.
+- Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items.
 - Added a `productTypesToIgnore` setting, so line items of product types that never ship (services, downloads) are left out of shipments and don't count as unallocated.
 - Added an `orderStatusesToCancelShipments` setting (UI: **Order statuses that cancel shipments**).
+- Added the order's unallocated line items to a shipment's Line items tab, so they can be added to that shipment.
 - Added a “Set status” bulk action to the Shipments index.
 - Added a “Set shipments to Shipped when a carrier delivery is created” setting.
 - Added “Pickup Date” to the shipment's Delivery tab.
@@ -49,3 +50,4 @@
 - Fixed a bug where canceling the “Order requires shipping” confirmation reprompted without end.
 - Fixed concurrent staging saves being able to double-allocate line-item quantities; the pool is now validated under a per-order mutex.
 - Fixed an issue where a failed push could leave no reason on the shipment.
+- Fixed a bug where an order stayed on Attention needed after a shipment was staged for its unallocated items.
