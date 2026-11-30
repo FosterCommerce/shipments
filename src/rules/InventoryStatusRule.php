@@ -104,16 +104,16 @@ class InventoryStatusRule implements ShipmentRuleInterface
 			$plans[] = $this->planFor(self::HANDLE . ':in-stock', $inStockGroupedQtys);
 		}
 
-		foreach ($inStockPerItemPlans as $perItemPlan) {
-			$plans[] = $perItemPlan;
+		foreach ($inStockPerItemPlans as $inStockPerItemPlan) {
+			$plans[] = $inStockPerItemPlan;
 		}
 
 		if ($backorderGroupedQtys !== []) {
 			$plans[] = $this->planFor(self::HANDLE . ':backorder', $backorderGroupedQtys);
 		}
 
-		foreach ($backorderPerItemPlans as $perItemPlan) {
-			$plans[] = $perItemPlan;
+		foreach ($backorderPerItemPlans as $backorderPerItemPlan) {
+			$plans[] = $backorderPerItemPlan;
 		}
 
 		return $plans;

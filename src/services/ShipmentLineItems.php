@@ -306,9 +306,9 @@ class ShipmentLineItems extends Component
 		$orderedQtys = $this->shippableUnitsFor($order);
 
 		$otherAllocations = $this->allocatedQtysFor($order->id);
-		foreach ($this->findForShipmentId($shipmentId) as $currentLineItem) {
-			$lineItemId = (int) $currentLineItem->lineItemId;
-			$otherAllocations[$lineItemId] = ($otherAllocations[$lineItemId] ?? 0) - (int) $currentLineItem->qty;
+		foreach ($this->findForShipmentId($shipmentId) as $shipmentLineItem) {
+			$lineItemId = (int) $shipmentLineItem->lineItemId;
+			$otherAllocations[$lineItemId] = ($otherAllocations[$lineItemId] ?? 0) - (int) $shipmentLineItem->qty;
 		}
 
 		$overflow = [];

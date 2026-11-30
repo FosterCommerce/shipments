@@ -446,8 +446,8 @@ class Shipping extends Component
 	{
 		$plugin = Plugin::getInstance();
 		$providers = [];
-		foreach ($plugin->integrations->getAllIntegrations() as $integration) {
-			if ($integration->isEnabled() && ($provider = $integration->getProvider()) instanceof ShippingRateProviderInterface) {
+		foreach ($plugin->integrations->getAllIntegrations() as $allIntegration) {
+			if ($allIntegration->isEnabled() && ($provider = $allIntegration->getProvider()) instanceof ShippingRateProviderInterface) {
 				$providers[] = $provider;
 			}
 		}

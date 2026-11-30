@@ -20,7 +20,7 @@ final readonly class ShipmentEmailContext
 		public Order $order,
 		public ?Status $fromCode = null,
 		public ?Status $toCode = null,
-		public ?ShipmentStatusHistory $history = null,
+		public ?ShipmentStatusHistory $shipmentStatusHistory = null,
 		public ?User $user = null,
 		public ?string $message = null,
 		public ?Delivery $delivery = null,

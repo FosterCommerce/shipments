@@ -38,18 +38,18 @@ class Rules extends Component
 
 		$sourceRule = $this->resolveSourceRule();
 		if ($sourceRule instanceof ShipmentRuleInterface) {
-			foreach ($sourceRule->plan($order, $pool) as $rulePlan) {
-				if ($rulePlan->isEmpty()) {
+			foreach ($sourceRule->plan($order, $pool) as $shipmentPlan) {
+				if ($shipmentPlan->isEmpty()) {
 					continue;
 				}
 
-				$this->clampPlanToPool($rulePlan, $pool);
-				if ($rulePlan->isEmpty()) {
+				$this->clampPlanToPool($shipmentPlan, $pool);
+				if ($shipmentPlan->isEmpty()) {
 					continue;
 				}
 
-				$this->subtractFromPool($rulePlan, $pool);
-				$plans[] = $rulePlan;
+				$this->subtractFromPool($shipmentPlan, $pool);
+				$plans[] = $shipmentPlan;
 			}
 		}
 

@@ -85,14 +85,14 @@ class TransitionEmails extends Component
 				])
 				->execute();
 
-			foreach ($toCodes as $code) {
-				if (! Status::tryFrom($code) instanceof Status) {
+			foreach ($toCodes as $toCode) {
+				if (! Status::tryFrom($toCode) instanceof Status) {
 					continue;
 				}
 
 				$record = new ShipmentTransitionEmail();
 				$record->emailId = $emailId;
-				$record->toCode = $code;
+				$record->toCode = $toCode;
 				$record->save(false);
 			}
 

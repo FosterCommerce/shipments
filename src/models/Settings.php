@@ -235,24 +235,24 @@ class Settings extends Model
 				return;
 			}
 
-			foreach ($categoryHandles as $handle) {
-				if (! is_string($handle) || $handle === '') {
+			foreach ($categoryHandles as $categoryHandle) {
+				if (! is_string($categoryHandle) || $categoryHandle === '') {
 					$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.groupCategoryHandlesNonEmpty', [
 						'groupLabel' => $groupLabel,
 					]));
 					return;
 				}
 
-				if (isset($seenHandles[$handle])) {
+				if (isset($seenHandles[$categoryHandle])) {
 					$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.shippingCategoryDuplicateGroup', [
-						'handle' => $handle,
-						'previousGroup' => $seenHandles[$handle],
+						'handle' => $categoryHandle,
+						'previousGroup' => $seenHandles[$categoryHandle],
 						'groupLabel' => $groupLabel,
 					]));
 					return;
 				}
 
-				$seenHandles[$handle] = $groupLabel;
+				$seenHandles[$categoryHandle] = $groupLabel;
 			}
 		}
 	}
@@ -289,32 +289,32 @@ class Settings extends Model
 				return;
 			}
 
-			$statusHandles = $group['statusHandles'] ?? [];
-			if (! is_array($statusHandles) || $statusHandles === []) {
+			$assignedHandles = $group['statusHandles'] ?? [];
+			if (! is_array($assignedHandles) || $assignedHandles === []) {
 				$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.groupAssignLineItemStatus', [
 					'groupLabel' => $groupLabel,
 				]));
 				return;
 			}
 
-			foreach ($statusHandles as $handle) {
-				if (! is_string($handle) || $handle === '') {
+			foreach ($assignedHandles as $assignedHandle) {
+				if (! is_string($assignedHandle) || $assignedHandle === '') {
 					$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.groupStatusHandlesNonEmpty', [
 						'groupLabel' => $groupLabel,
 					]));
 					return;
 				}
 
-				if (isset($seenHandles[$handle])) {
+				if (isset($seenHandles[$assignedHandle])) {
 					$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.statusDuplicateGroup', [
-						'handle' => $handle,
-						'previousGroup' => $seenHandles[$handle],
+						'handle' => $assignedHandle,
+						'previousGroup' => $seenHandles[$assignedHandle],
 						'groupLabel' => $groupLabel,
 					]));
 					return;
 				}
 
-				$seenHandles[$handle] = $groupLabel;
+				$seenHandles[$assignedHandle] = $groupLabel;
 			}
 		}
 	}
@@ -389,9 +389,9 @@ class Settings extends Model
 			$handlesRaw = $row[$handlesKey] ?? [];
 			$handles = [];
 			if (is_array($handlesRaw)) {
-				foreach ($handlesRaw as $handle) {
-					if (is_string($handle) && $handle !== '') {
-						$handles[] = $handle;
+				foreach ($handlesRaw as $handleRaw) {
+					if (is_string($handleRaw) && $handleRaw !== '') {
+						$handles[] = $handleRaw;
 					}
 				}
 			}

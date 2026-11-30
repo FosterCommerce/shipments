@@ -256,9 +256,9 @@ class Shipments extends Component
 
 		$submittedTotals = [];
 		$sanitizedAllocations = [];
-		foreach ($postedAllocations as $groupAllocation) {
+		foreach ($postedAllocations as $postedAllocation) {
 			$cleanGroup = [];
-			foreach ($groupAllocation as $lineItemId => $qty) {
+			foreach ($postedAllocation as $lineItemId => $qty) {
 				$qty = (int) $qty;
 				if ($qty <= 0) {
 					continue;
@@ -332,9 +332,9 @@ class Shipments extends Component
 	public function createFromAllocations(Order $order, array $allocations): array
 	{
 		$plans = [];
-		foreach ($allocations as $lineItemQtys) {
+		foreach ($allocations as $allocation) {
 			$filtered = [];
-			foreach ($lineItemQtys as $lineItemId => $qty) {
+			foreach ($allocation as $lineItemId => $qty) {
 				$qty = (int) $qty;
 				if ($qty <= 0) {
 					continue;
@@ -462,8 +462,8 @@ class Shipments extends Component
 			}
 
 			$previousQtys = [];
-			foreach ($plugin->shipmentLineItems->findForShipmentId($shipmentId) as $existingLineItem) {
-				$previousQtys[(int) $existingLineItem->lineItemId] = (int) $existingLineItem->qty;
+			foreach ($plugin->shipmentLineItems->findForShipmentId($shipmentId) as $shipmentLineItem) {
+				$previousQtys[(int) $shipmentLineItem->lineItemId] = (int) $shipmentLineItem->qty;
 			}
 
 			$transaction = Craft::$app->getDb()->beginTransaction();
@@ -922,20 +922,20 @@ class Shipments extends Component
 		}
 
 		$plugin = Plugin::getInstance();
-		foreach ($plugin->integrations->getAllIntegrations() as $integration) {
-			if (! $integration instanceof Integration) {
+		foreach ($plugin->integrations->getAllIntegrations() as $allIntegration) {
+			if (! $allIntegration instanceof Integration) {
 				continue;
 			}
 
-			if ($integration->id === null) {
+			if ($allIntegration->id === null) {
 				continue;
 			}
 
-			if (! $integration->isEnabled()) {
+			if (! $allIntegration->isEnabled()) {
 				continue;
 			}
 
-			$provider = $integration->getProvider();
+			$provider = $allIntegration->getProvider();
 			if ($provider?->supportsPush() !== true) {
 				continue;
 			}
@@ -950,7 +950,7 @@ class Shipments extends Component
 
 			Craft::$app->getQueue()->push(new PushShipmentJob([
 				'shipmentId' => $shipment->id,
-				'integrationId' => $integration->id,
+				'integrationId' => $allIntegration->id,
 			]));
 		}
 	}

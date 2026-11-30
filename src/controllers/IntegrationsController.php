@@ -333,27 +333,27 @@ class IntegrationsController extends Controller
 
 		$plugin = Plugin::getInstance();
 
-		foreach ($rawRows as $row) {
-			if (! is_array($row)) {
+		foreach ($rawRows as $rawRow) {
+			if (! is_array($rawRow)) {
 				continue;
 			}
 
-			$externalCodeRaw = $row['externalCode'] ?? '';
+			$externalCodeRaw = $rawRow['externalCode'] ?? '';
 			$externalCode = is_string($externalCodeRaw) ? trim($externalCodeRaw) : '';
 			if ($externalCode === '') {
 				continue;
 			}
 
-			$internalCodeRaw = $row['internalCode'] ?? '';
+			$internalCodeRaw = $rawRow['internalCode'] ?? '';
 			$internalCode = is_string($internalCodeRaw) ? $internalCodeRaw : '';
 			if (! Status::tryFrom($internalCode) instanceof Status) {
 				continue;
 			}
 
-			$directionRaw = $row['direction'] ?? IntegrationStatusMaps::DIRECTION_INBOUND;
+			$directionRaw = $rawRow['direction'] ?? IntegrationStatusMaps::DIRECTION_INBOUND;
 			$direction = is_string($directionRaw) && $directionRaw !== '' ? $directionRaw : IntegrationStatusMaps::DIRECTION_INBOUND;
 
-			$externalLabelRaw = $row['externalLabel'] ?? null;
+			$externalLabelRaw = $rawRow['externalLabel'] ?? null;
 			$externalLabel = is_string($externalLabelRaw) && trim($externalLabelRaw) !== '' ? trim($externalLabelRaw) : null;
 
 			$plugin->integrationStatusMaps->saveMap(

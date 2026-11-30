@@ -19,6 +19,7 @@ use fostercommerce\shipments\enums\TrackedOrderUnderAllocated;
 use fostercommerce\shipments\errors\AllocationOverflowException;
 use fostercommerce\shipments\Plugin;
 use fostercommerce\shipments\records\TrackedOrder as TrackedOrderRecord;
+use Illuminate\Support\Collection;
 use Throwable;
 use yii\base\Component;
 use yii\base\InvalidArgumentException;
@@ -175,8 +176,8 @@ class TrackedOrders extends Component
 			return;
 		}
 
-		foreach ($enabledShipments as $shipment) {
-			if (! $shipment->getStatusEnum()->advancesOrder()) {
+		foreach ($enabledShipments as $enabledShipment) {
+			if (! $enabledShipment->getStatusEnum()->advancesOrder()) {
 				return;
 			}
 		}
@@ -272,14 +273,14 @@ class TrackedOrders extends Component
 
 		/** @var Commerce $commerce */
 		$commerce = Commerce::getInstance();
-		$statusIds = [];
-		foreach ($commerce->getOrderStatuses()->getAllOrderStatuses() as $orderStatus) {
-			if ($orderStatus->handle !== null && in_array($orderStatus->handle, $newlyIgnoredStatusHandles, true)) {
-				$statusIds[] = $orderStatus->id;
-			}
-		}
-
-		$statusIds = array_values(array_filter($statusIds, static fn (mixed $value): bool => is_int($value)));
+		/** @var Collection<int, OrderStatus> $commerceOrderStatuses */
+		$commerceOrderStatuses = $commerce->getOrderStatuses()->getAllOrderStatuses();
+		/** @var list<int> $statusIds */
+		$statusIds = $commerceOrderStatuses
+			->filter(fn (OrderStatus $orderStatus): bool => $orderStatus->id !== null && in_array($orderStatus->handle, $newlyIgnoredStatusHandles, true))
+			->map(fn (OrderStatus $orderStatus): ?int => $orderStatus->id)
+			->values()
+			->all();
 		if ($statusIds === []) {
 			return 0;
 		}

@@ -33,7 +33,8 @@ class Fulfillment extends ElementExporter
 		/** @var ShipmentQuery $query */
 		$query->with(['order']);
 
-		foreach (Db::each($query) as $shipment) {
+		$shipments = Db::each($query);
+		foreach ($shipments as $shipment) {
 			/** @var Shipment $shipment */
 			yield $this->row($shipment);
 		}

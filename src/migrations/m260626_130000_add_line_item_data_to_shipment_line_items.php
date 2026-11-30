@@ -11,8 +11,7 @@ class m260626_130000_add_line_item_data_to_shipment_line_items extends Migration
 {
 	public function safeUp(): bool
 	{
-		// @phpstan-ignore-next-line The addColumn() annotation is wrong; addColumn accepts ColumnSchemaBuilder instances.
-		$this->addColumn(Table::SHIPMENT_LINE_ITEMS, 'lineItemData', $this->json()->after('qty'));
+		$this->addColumn(Table::SHIPMENT_LINE_ITEMS, 'lineItemData', (string) $this->json()->after('qty'));
 
 		return true;
 	}
