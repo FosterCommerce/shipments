@@ -251,7 +251,7 @@ class Emails extends Component
 			'order' => $order,
 			'fromCode' => $context->fromCode,
 			'toCode' => $context->toCode,
-			'statusHistory' => $context->history,
+			'statusHistory' => $context->shipmentStatusHistory,
 			'user' => $context->user,
 			'message' => $context->message,
 			'delivery' => $context->delivery,

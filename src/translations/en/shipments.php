@@ -390,7 +390,7 @@ return [
 	// settings.tracking
 	'settings.tracking.noOrderStatuses' => 'No Commerce order statuses are defined. Configure at least one under Commerce -> Settings -> Order Statuses.',
 	'settings.tracking.lockOrdersInFulfillment' => 'Lock orders in fulfillment',
-	'settings.tracking.lockOrdersInFulfillmentHelp' => 'While a shipment on a completed order has one of the statuses below, the order’s line items and total can’t change.',
+	'settings.tracking.lockOrdersInFulfillmentHelp' => 'While a shipment on a completed order has one of the statuses below, the order’s line items and total can’t change. Neither can that shipment’s line items.',
 	'settings.tracking.shipmentStatusesToLockOrders' => 'Shipment statuses that lock orders',
 	'settings.tracking.orderStatusesToCancelShipments' => 'Order statuses that cancel shipments',
 	'settings.tracking.orderStatusesToCancelShipmentsHelp' => 'When an order moves into one of these Commerce statuses, every shipment on it that hasn’t shipped and has no active carrier delivery is canceled. Moving the order back out restores those shipments to the status each held before; a shipment canceled any other way stays canceled.',
@@ -441,15 +441,17 @@ return [
 	'shipmentEdit.shipDateActiveDelivery' => 'Void the active delivery before changing the pickup date.',
 
 	// shipmentEdit.lineItems
-	'shipmentEdit.lineItems.adjustIntro' => 'Adjust quantities to split or rebalance this shipment. Lowering a quantity returns those units to the order’s unallocated pool, where you can create a new shipment for them from the order’s Shipments tab. Set a quantity to 0 to remove a line item.',
+	'shipmentEdit.lineItems.adjustIntro' => 'Adjust quantities to split or rebalance this shipment. Raise the quantity on an unallocated line item to add it to this shipment. Lowering a quantity returns those units to the order’s unallocated pool, where you can create a new shipment for them from the order’s Shipments tab. Set a quantity to 0 to remove a line item.',
 	'shipmentEdit.lineItems.available' => 'Available',
 	'shipmentEdit.lineItems.enabledOnly' => 'Line items can only be edited while the shipment is enabled.',
 	'shipmentEdit.lineItems.heading' => 'Line items',
 	'shipmentEdit.lineItems.lineItem' => 'Line item',
 	'shipmentEdit.lineItems.lineItemId' => 'Line item ID',
 	'shipmentEdit.lineItems.lineItemNumber' => 'Line item #{id}',
+	'shipmentEdit.lineItems.lockedInFulfillment' => 'Line items can’t change while this shipment is {status}.',
 	'shipmentEdit.lineItems.mustKeepOne' => 'A shipment must keep at least one line item. Delete the shipment instead.',
 	'shipmentEdit.lineItems.noLongerOnOrder' => 'No longer on order',
+	'shipmentEdit.lineItems.unallocated' => 'Unallocated',
 	'shipmentEdit.lineItems.none' => 'No line items.',
 	'shipmentEdit.lineItems.noneOnShipment' => 'This shipment has no line items.',
 	'shipmentEdit.lineItems.qty' => 'Qty',

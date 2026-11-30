@@ -85,7 +85,7 @@ class SendShipmentEmailJob extends BaseJob
 			order: $order,
 			fromCode: $fromCode,
 			toCode: $toCode,
-			history: $history instanceof ShipmentStatusHistory ? $history : null,
+			shipmentStatusHistory: $history instanceof ShipmentStatusHistory ? $history : null,
 			user: $user,
 			message: $this->message,
 			delivery: $plugin->deliveries->getLatestForShipment($this->shipmentId),

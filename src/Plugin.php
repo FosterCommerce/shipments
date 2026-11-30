@@ -767,21 +767,21 @@ class Plugin extends \craft\base\Plugin
 	private function onRebuildProjectConfig(RebuildConfigEvent $event): void
 	{
 		$emailsConfig = [];
-		foreach ($this->emails->getAllEmails() as $email) {
-			if ($email->uid === null) {
+		foreach ($this->emails->getAllEmails() as $allEmail) {
+			if ($allEmail->uid === null) {
 				continue;
 			}
 
-			$emailsConfig[$email->uid] = $email->getConfig();
+			$emailsConfig[$allEmail->uid] = $allEmail->getConfig();
 		}
 
 		$integrationsConfig = [];
-		foreach ($this->integrations->getAllIntegrations() as $integration) {
-			if ($integration->uid === null) {
+		foreach ($this->integrations->getAllIntegrations() as $allIntegration) {
+			if ($allIntegration->uid === null) {
 				continue;
 			}
 
-			$integrationsConfig[$integration->uid] = $integration->getConfig();
+			$integrationsConfig[$allIntegration->uid] = $allIntegration->getConfig();
 		}
 
 		$event->config['shipments']['emails'] = $emailsConfig;
@@ -954,9 +954,9 @@ class Plugin extends \craft\base\Plugin
 		}
 
 		$groups = [];
-		foreach ($this->rules->planFor($order) as $plan) {
+		foreach ($this->rules->planFor($order) as $shipmentPlan) {
 			$groupRow = [];
-			foreach ($plan->lineItemQtys as $lineItemId => $qty) {
+			foreach ($shipmentPlan->lineItemQtys as $lineItemId => $qty) {
 				if ($qty <= 0) {
 					continue;
 				}

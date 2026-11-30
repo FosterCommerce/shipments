@@ -172,8 +172,8 @@ class IntegrationStatusMaps extends Component
 		$deletedCount = 0;
 		foreach (IntegrationStatusMap::findAll([
 			'integrationId' => $integrationId,
-		]) as $record) {
-			if ($record->delete() !== false) {
+		]) as $integrationStatusMap) {
+			if ($integrationStatusMap->delete() !== false) {
 				$deletedCount++;
 			}
 		}

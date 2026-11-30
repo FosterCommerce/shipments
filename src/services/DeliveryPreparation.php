@@ -255,9 +255,9 @@ class DeliveryPreparation extends Component
 		}
 
 		$parcels = [];
-		foreach ($packedBoxes as $packed) {
+		foreach ($packedBoxes as $packedBox) {
 			$contents = [];
-			foreach ($packed->getItems() as $packedItem) {
+			foreach ($packedBox->getItems() as $packedItem) {
 				$item = $byId->get((int) $packedItem->getItem()->getDescription());
 				if (! $item instanceof LineItem) {
 					throw new DeliveryRejectedException(Craft::t('shipments', 'delivery.errors.packingReturnedAnUnknownShipmentItem'));
@@ -267,8 +267,8 @@ class DeliveryPreparation extends Component
 			}
 
 			/** @var PackageBox $box */
-			$box = $packed->getBox();
-			$parcels[] = $this->parcel($box, $packed->getWeight(), $contents);
+			$box = $packedBox->getBox();
+			$parcels[] = $this->parcel($box, $packedBox->getWeight(), $contents);
 		}
 
 		if (collect($parcels)->sum(static fn (array $parcel): int => count($parcel['items'])) !== collect($items)->sum('qty')) {

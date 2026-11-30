@@ -167,9 +167,9 @@ class IntegrationReferences extends Component
 
 		$plugin = Plugin::getInstance();
 		$knownSourceIds = [];
-		foreach ($plugin->integrations->getAllIntegrations() as $knownSource) {
-			if ($knownSource->id !== null) {
-				$knownSourceIds[(int) $knownSource->id] = true;
+		foreach ($plugin->integrations->getAllIntegrations() as $allIntegration) {
+			if ($allIntegration->id !== null) {
+				$knownSourceIds[(int) $allIntegration->id] = true;
 			}
 		}
 

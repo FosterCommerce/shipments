@@ -57,6 +57,8 @@ While a shipment on a completed order has a locking status, the order's line ite
 
 `new` and `cancelled` never lock an order. See [Configure](../installation.md#configure) for the default.
 
+The locking shipment's own line items can't change either. Its **Line items** tab is read-only and says **Line items can’t change while this shipment is Fulfilled.**
+
 ## What the order's status does to shipments
 
 List Commerce order statuses under **Shipments -> Settings -> General -> Order statuses that cancel shipments**, and an order moving into one of them cancels every shipment on it that isn't `shipped` and has no active carrier delivery. To cancel a shipment that has one, void the delivery, then set the status to `cancelled`. Each cancellation records the order as its cause in the shipment's history.

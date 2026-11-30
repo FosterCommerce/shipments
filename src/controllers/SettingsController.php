@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace fostercommerce\shipments\controllers;
 
 use Craft;
+use craft\commerce\models\LineItemStatus;
+use craft\commerce\models\OrderStatus;
 use craft\commerce\models\ShippingCategory;
 use craft\commerce\Plugin as Commerce;
 use craft\web\Controller;
@@ -14,6 +16,7 @@ use fostercommerce\shipments\Plugin;
 use fostercommerce\shipments\rules\LineItemStatusRule;
 use fostercommerce\shipments\rules\ShippingCategoryRule;
 use fostercommerce\shipments\web\assets\cp\ShipmentsCpAsset;
+use Illuminate\Support\Collection;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
@@ -138,52 +141,53 @@ class SettingsController extends Controller
 
 		$builtInRuleNamespacePrefix = 'fostercommerce\\shipments\\rules\\';
 		$availableRules = [];
-		foreach ($plugin->rules->allRules() as $rule) {
-			$isCustom = ! str_starts_with($rule::class, $builtInRuleNamespacePrefix);
-			$name = $rule->getName();
+		foreach ($plugin->rules->allRules() as $shipmentRule) {
+			$isCustom = ! str_starts_with($shipmentRule::class, $builtInRuleNamespacePrefix);
+			$name = $shipmentRule->getName();
 			$availableRules[] = [
-				'handle' => $rule->getHandle(),
+				'handle' => $shipmentRule->getHandle(),
 				'name' => $isCustom
 					? Craft::t(Plugin::HANDLE, 'emails.recipientType.customWithName', [
 						'name' => $name,
 					])
 					: $name,
-				'description' => $rule->getDescription(),
+				'description' => $shipmentRule->getDescription(),
 			];
 		}
 
 		/** @var Commerce $commerce */
 		$commerce = Commerce::getInstance();
 
-		$lineItemStatusOptions = [];
-		$lineItemStatuses = [];
-		foreach ($commerce->getLineItemStatuses()->getAllLineItemStatuses() as $lineItemStatus) {
-			if ($lineItemStatus->handle === null) {
-				continue;
-			}
+		/** @var Collection<int, LineItemStatus> $commerceLineItemStatuses */
+		$commerceLineItemStatuses = $commerce->getLineItemStatuses()->getAllLineItemStatuses();
+		$handledLineItemStatuses = $commerceLineItemStatuses
+			->filter(fn (LineItemStatus $lineItemStatus): bool => $lineItemStatus->handle !== null)
+			->values();
 
-			$lineItemStatusOptions[] = [
+		$lineItemStatusOptions = $handledLineItemStatuses
+			->map(fn (LineItemStatus $lineItemStatus): array => [
 				'value' => $lineItemStatus->handle,
 				'label' => ($lineItemStatus->name ?? $lineItemStatus->handle) . ' (' . $lineItemStatus->handle . ')',
-			];
+			])
+			->all();
 
-			$lineItemStatuses[] = [
+		$lineItemStatuses = $handledLineItemStatuses
+			->map(fn (LineItemStatus $lineItemStatus): array => [
 				'handle' => $lineItemStatus->handle,
 				'name' => $lineItemStatus->name ?? $lineItemStatus->handle,
-			];
-		}
+			])
+			->all();
 
-		$orderStatusOptions = [];
-		foreach ($commerce->getOrderStatuses()->getAllOrderStatuses() as $orderStatus) {
-			if ($orderStatus->handle === null) {
-				continue;
-			}
-
-			$orderStatusOptions[] = [
+		/** @var Collection<int, OrderStatus> $commerceOrderStatuses */
+		$commerceOrderStatuses = $commerce->getOrderStatuses()->getAllOrderStatuses();
+		$orderStatusOptions = $commerceOrderStatuses
+			->filter(fn (OrderStatus $orderStatus): bool => $orderStatus->handle !== null)
+			->map(fn (OrderStatus $orderStatus): array => [
 				'value' => $orderStatus->handle,
 				'label' => ($orderStatus->name ?? $orderStatus->handle) . ' (' . $orderStatus->handle . ')',
-			];
-		}
+			])
+			->values()
+			->all();
 
 		$productTypeOptions = [];
 		foreach ($commerce->getProductTypes()->getAllProductTypes() as $productType) {
@@ -198,18 +202,18 @@ class SettingsController extends Controller
 		}
 
 		$shippingCategoryOptions = [];
-		foreach ($commerce->getShippingCategories()->getAllShippingCategories() as $shippingCategory) {
-			if (! $shippingCategory instanceof ShippingCategory) {
+		foreach ($commerce->getShippingCategories()->getAllShippingCategories() as $allShippingCategory) {
+			if (! $allShippingCategory instanceof ShippingCategory) {
 				continue;
 			}
 
-			if ($shippingCategory->handle === null) {
+			if ($allShippingCategory->handle === null) {
 				continue;
 			}
 
 			$shippingCategoryOptions[] = [
-				'value' => $shippingCategory->handle,
-				'label' => ($shippingCategory->name ?? $shippingCategory->handle) . ' (' . $shippingCategory->handle . ')',
+				'value' => $allShippingCategory->handle,
+				'label' => ($allShippingCategory->name ?? $allShippingCategory->handle) . ' (' . $allShippingCategory->handle . ')',
 			];
 		}
 
