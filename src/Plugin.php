@@ -36,6 +36,7 @@ use fostercommerce\shipments\db\Table;
 use fostercommerce\shipments\elements\db\ShipmentQuery;
 use fostercommerce\shipments\elements\Shipment;
 use fostercommerce\shipments\enums\Status;
+use fostercommerce\shipments\enums\TrackedOrderState;
 use fostercommerce\shipments\events\RegisterShipmentRulesEvent;
 use fostercommerce\shipments\events\ShipmentStatusChangedEvent;
 use fostercommerce\shipments\gql\interfaces\elements\Shipment as ShipmentGqlInterface;
@@ -910,8 +911,16 @@ class Plugin extends \craft\base\Plugin
 			$trackedOrderRecord = $this->trackedOrders->evaluateAndUpsert($order);
 		}
 
-		$isTracked = $trackedOrderRecord !== null;
 		$isOrderStatusIgnored = $this->trackedOrders->isOrderStatusIgnored($order);
+
+		// Ignore an order active from before its status joined the list, since staff can't turn off a locked switch
+		if ($isOrderStatusIgnored && $trackedOrderRecord?->state === TrackedOrderState::Active->value) {
+			$this->trackedOrders->markIgnored($order);
+			$this->shipmentLineItems->invalidateAttentionCount();
+			$trackedOrderRecord->state = TrackedOrderState::Ignored->value;
+		}
+
+		$isTracked = $trackedOrderRecord !== null;
 		$trackedState = $trackedOrderRecord?->state ?? 'ignored';
 		$trackedShippable = $trackedOrderRecord?->shippable ?? $this->trackedOrders->resolveShippable($order)->value;
 

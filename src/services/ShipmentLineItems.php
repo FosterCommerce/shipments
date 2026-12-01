@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace fostercommerce\shipments\services;
 
 use Craft;
+use craft\commerce\db\Table as CommerceTable;
 use craft\commerce\elements\Order;
 use craft\commerce\elements\Variant;
 use craft\commerce\enums\LineItemType;
@@ -227,13 +228,23 @@ class ShipmentLineItems extends Component
 	public function findUnderAllocatedOrderIds(): array
 	{
 		$rawIds = (new Query())
-			->select(['orderId'])
-			->from(Table::TRACKED_ORDERS)
-			->where([
-				'state' => TrackedOrderState::Active->value,
-				'shippable' => TrackedOrderShippable::Yes->value,
-				'underAllocated' => TrackedOrderUnderAllocated::Yes->value,
+			->select(['trackedOrders.orderId'])
+			->from([
+				'trackedOrders' => Table::TRACKED_ORDERS,
 			])
+			->innerJoin([
+				'orders' => CommerceTable::ORDERS,
+			], '[[orders.id]] = [[trackedOrders.orderId]]')
+			->innerJoin([
+				'orderStatuses' => CommerceTable::ORDERSTATUSES,
+			], '[[orderStatuses.id]] = [[orders.orderStatusId]]')
+			->where([
+				'trackedOrders.state' => TrackedOrderState::Active->value,
+				'trackedOrders.shippable' => TrackedOrderShippable::Yes->value,
+				'trackedOrders.underAllocated' => TrackedOrderUnderAllocated::Yes->value,
+			])
+			// Leave out ignored statuses, since an order in one before it joined the list keeps an active row
+			->andWhere(['not in', 'orderStatuses.handle', Plugin::getInstance()->getSettings()->orderStatusesToIgnore])
 			->column();
 
 		$orderIds = [];
