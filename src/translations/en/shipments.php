@@ -395,7 +395,7 @@ return [
 	'settings.tracking.orderStatusesToCancelShipments' => 'Order statuses that cancel shipments',
 	'settings.tracking.orderStatusesToCancelShipmentsHelp' => 'When an order moves into one of these Commerce statuses, every shipment on it that hasn’t shipped and has no active carrier delivery is canceled. Moving the order back out restores those shipments to the status each held before; a shipment canceled any other way stays canceled.',
 	'settings.tracking.orderStatusesToIgnore' => 'Order statuses to ignore',
-	'settings.tracking.orderStatusesToIgnoreHelp' => 'Orders in these Commerce statuses are automatically marked as not requiring shipping and drop off the Attention page. Existing shipments are left intact, but new shipments can’t be staged as long as the order sits in one of these statuses. Adding a handle here runs a one-time sweep over orders currently in that status on save.',
+	'settings.tracking.orderStatusesToIgnoreHelp' => 'Orders in these Commerce statuses are automatically marked as not requiring shipping and drop off the Attention page. Existing shipments are left intact, but new shipments can’t be staged as long as the order sits in one of these statuses. Adding a handle here or in project config runs a one-time sweep over orders currently in that status.',
 
 	// settings.validation
 	'settings.validation.heading' => 'Line items to ignore',

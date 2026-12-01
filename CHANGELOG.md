@@ -46,6 +46,7 @@
 - Status history records the source integration handle and the external code it sent on every transition, with batched user/integration lookups to avoid N+1s.
 
 ### Fixed
+- Fixed orders already in a status added to **Order statuses to ignore** through project config staying on the Attention page. The one-time pass now also runs when project config applies the setting.
 - Fixed canceled shipments counting toward an order's allocated quantities, which blocked a replacement shipment from claiming the same line items.
 - Fixed shipment export date windows applying the start bound in the site timezone and the end bound in UTC.
 - Fixed a bug where canceling the “Order requires shipping” confirmation reprompted without end.
