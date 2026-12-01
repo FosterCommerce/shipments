@@ -92,6 +92,8 @@ class Plugin extends \craft\base\Plugin
 {
 	public const HANDLE = 'shipments';
 
+	public const CONFIG_SETTINGS_KEY = ProjectConfig::PATH_PLUGINS . '.' . self::HANDLE . '.settings';
+
 	public const PERMISSION_VIEW = 'shipments-viewShipments';
 
 	public const PERMISSION_EDIT = 'shipments-editShipments';
@@ -755,7 +757,9 @@ class Plugin extends \craft\base\Plugin
 			->onRemove(Integrations::CONFIG_INTEGRATIONS_KEY . '.{uid}', $this->integrations->handleDeletedIntegration(...))
 			->onAdd(ShipmentFieldLayouts::CONFIG_FIELD_LAYOUT_KEY, $this->shipmentFieldLayouts->handleChangedFieldLayout(...))
 			->onUpdate(ShipmentFieldLayouts::CONFIG_FIELD_LAYOUT_KEY, $this->shipmentFieldLayouts->handleChangedFieldLayout(...))
-			->onRemove(ShipmentFieldLayouts::CONFIG_FIELD_LAYOUT_KEY, $this->shipmentFieldLayouts->handleDeletedFieldLayout(...));
+			->onRemove(ShipmentFieldLayouts::CONFIG_FIELD_LAYOUT_KEY, $this->shipmentFieldLayouts->handleDeletedFieldLayout(...))
+			->onAdd(self::CONFIG_SETTINGS_KEY, $this->trackedOrders->handleChangedSettings(...))
+			->onUpdate(self::CONFIG_SETTINGS_KEY, $this->trackedOrders->handleChangedSettings(...));
 
 		Event::on(
 			ProjectConfig::class,

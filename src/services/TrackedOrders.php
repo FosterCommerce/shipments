@@ -10,6 +10,7 @@ use craft\commerce\elements\Order;
 use craft\commerce\models\OrderStatus;
 use craft\commerce\Plugin as Commerce;
 use craft\db\Query;
+use craft\events\ConfigEvent;
 use DateTime;
 use fostercommerce\shipments\db\Table;
 use fostercommerce\shipments\elements\Shipment;
@@ -257,6 +258,29 @@ class TrackedOrders extends Component
 
 		$existing->state = TrackedOrderState::Ignored->value;
 		$existing->save(false);
+	}
+
+	/**
+	 * Ignore active orders in statuses that a project config apply adds to `orderStatusesToIgnore`.
+	 */
+	public function handleChangedSettings(ConfigEvent $event): void
+	{
+		// Skip CP saves, which the settings screen sweeps to count orders for its notice
+		if (! Craft::$app->getProjectConfig()->getIsApplyingExternalChanges()) {
+			return;
+		}
+
+		Plugin::getInstance()->shipmentLineItems->invalidateAttentionCount();
+
+		/** @var array{orderStatusesToIgnore?: list<string>}|null $newSettings */
+		$newSettings = $event->newValue;
+		/** @var array{orderStatusesToIgnore?: list<string>}|null $oldSettings */
+		$oldSettings = $event->oldValue;
+
+		$this->sweepForNewlyIgnoredStatuses(array_values(array_diff(
+			$newSettings['orderStatusesToIgnore'] ?? [],
+			$oldSettings['orderStatusesToIgnore'] ?? [],
+		)));
 	}
 
 	/**
