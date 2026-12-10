@@ -1,6 +1,6 @@
 # Status transitions
 
-Every shipment has one status. This page covers how it changes and what gets recorded. Audience: store admins + CS leads.
+Every shipment has one status. This page covers how it changes and what gets recorded.
 
 ## The statuses
 
@@ -58,6 +58,8 @@ While a shipment on a completed order has a locking status, the order's line ite
 `new` and `cancelled` never lock an order. See [Configure](../installation.md#configure) for the default.
 
 The locking shipment's own line items can't change either. Its quantities are read-only, and the package's **Line items** heading shows a **Locked** tag.
+
+Some integrations can't change a shipment's items after receiving it. On a shipment sent to one, the quantities are read-only too, and the tag's tooltip says to cancel the shipment and create a new one. Shipped shipments don't show the tag.
 
 ## What the order's status does to shipments
 

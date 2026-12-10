@@ -1,6 +1,6 @@
 # Status vocabulary
 
-Every shipment carries one status from a fixed list. Audience: store admins + CS leads running day-to-day fulfillment.
+Every shipment carries one status from a fixed list.
 
 Admins do not add their own codes. Integration-specific codes map into this list via [status mappings](./integrations.md).
 

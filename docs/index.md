@@ -4,7 +4,7 @@ First-class shipments for Craft Commerce. Every completed order produces one or 
 
 ## Where to go
 
-**First time here?** Start with [Getting started](./getting-started.md), a 15-minute end-to-end walkthrough from install to your first saved shipment.
+**First time here?** Start with [Getting started](./getting-started.md), a walkthrough from install to your first saved shipment.
 
 **Running the plugin day-to-day?** See the [user guide](./user-guide/):
 

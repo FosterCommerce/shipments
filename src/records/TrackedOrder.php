@@ -18,6 +18,7 @@ use yii\db\ActiveQueryInterface;
  * @property string $shippable
  * @property string $state
  * @property string $underAllocated
+ * @property string|array<int|string, mixed>|null $ignoredLineItems lineItemId => {qty, userId, date}
  * @property ?DateTime $evaluatedAt
  * @property ?DateTime $orderStatusAdvancedAt
  * @property DateTime $trackedAt

@@ -7,15 +7,18 @@ namespace fostercommerce\shipments\controllers;
 use Craft;
 use craft\commerce\elements\Order;
 use craft\commerce\Plugin as Commerce;
+use craft\elements\User;
 use craft\web\Controller;
 use fostercommerce\shipments\enums\TrackedOrderShippable;
+use fostercommerce\shipments\errors\OrderLockedException;
 use fostercommerce\shipments\Plugin;
 use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * Backs the per-order "Order requires shipping" lightswitch and shipment restore.
+ * Backs the per-order "Order requires shipping" lightswitch, shipment restore and Ignore items.
  */
 class TrackedOrdersController extends Controller
 {
@@ -62,6 +65,39 @@ class TrackedOrdersController extends Controller
 			Plugin::HANDLE,
 			'orderTab.orderUntracked',
 		));
+	}
+
+	public function actionIgnoreLineItems(): ?Response
+	{
+		$this->requirePostRequest();
+		$this->requirePermission(Plugin::PERMISSION_EDIT);
+
+		$user = static::currentUser();
+		if (! $user instanceof User) {
+			throw new ForbiddenHttpException();
+		}
+
+		try {
+			$ignoredCount = Plugin::getInstance()->trackedOrders->ignoreLineItems($this->requireOrder(), $user);
+		} catch (OrderLockedException $orderLockedException) {
+			return $this->asFailure($orderLockedException->getMessage());
+		}
+
+		return $this->asSuccess(Craft::t(Plugin::HANDLE, 'orderTab.ignored.ignored', [
+			'count' => $ignoredCount,
+		]));
+	}
+
+	public function actionStopIgnoringLineItems(): ?Response
+	{
+		$this->requirePostRequest();
+		$this->requirePermission(Plugin::PERMISSION_EDIT);
+
+		$restoredCount = Plugin::getInstance()->trackedOrders->stopIgnoringLineItems($this->requireOrder());
+
+		return $this->asSuccess(Craft::t(Plugin::HANDLE, 'orderTab.ignored.stopped', [
+			'count' => $restoredCount,
+		]));
 	}
 
 	public function actionRestoreShipments(): ?Response

@@ -8,7 +8,7 @@ Exhaustive permission handle list. Granted per user group under **Users -> Group
 |---------------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------------------|
 | `accessPlugin-shipments`        | Outer gate: see the Shipments nav item at all. Craft built-in; automatic for any plugin with `hasCpSection=true`.             |                           |
 | `shipments-viewShipments`       | See the shipments element index, attention-needed page, and shipment edit page (read).                                        |                           |
-| `shipments-editShipments`       | Create shipments via staging + edit fulfillment fields (tracking, carrier, service, notes), refresh rates and select methods. | `shipments-viewShipments` |
+| `shipments-editShipments`       | Create shipments via staging or add units to existing ones, ignore items, edit fulfillment fields (tracking, carrier, service, notes), refresh rates and select methods. | `shipments-viewShipments` |
 | `shipments-transitionShipments` | Change a shipment's status, including the **Set status** action.                                                                                                   | `shipments-viewShipments` |
 | `shipments-deleteShipments`     | Soft-delete shipments.                                                                                                        | `shipments-viewShipments` |
 | `shipments-pushShipments`       | Use an integration's **Push** button in the shipment edit page's sidebar.                                           | `shipments-viewShipments` |
@@ -33,6 +33,11 @@ Exhaustive permission handle list. Granted per user group under **Users -> Group
 | `shipments/shipments/delete`                           | `shipments-deleteShipments`                            |
 | `shipments/shipments/rebuild`                          | `shipments-editShipments`                              |
 | `shipments/shipments/create-shipment` (staging submit) | `shipments-editShipments`                              |
+| `shipments/tracked-orders/set-active`                  | `shipments-editShipments`                              |
+| `shipments/tracked-orders/set-ignored`                 | `shipments-editShipments`                              |
+| `shipments/tracked-orders/ignore-line-items`           | `shipments-editShipments`                              |
+| `shipments/tracked-orders/stop-ignoring-line-items`    | `shipments-editShipments`                              |
+| `shipments/tracked-orders/restore-shipments`           | `shipments-editShipments`                              |
 | `shipments/shipments/push` (per-shipment push button)  | `shipments-pushShipments`                              |
 | `shipments/deliveries/refresh-rates`                   | `shipments-editShipments` + `shipments-viewShipments`  |
 | `shipments/deliveries/select-method`                   | `shipments-editShipments` + `shipments-viewShipments`  |

@@ -36,7 +36,7 @@
 					{% set order = row.order %}
 					<tr>
 						<td>
-							<a href="{{ order.cpEditUrl }}"><strong>{{ order.reference ?: ('#' ~ order.number) }}</strong></a>
+							<a href="{{ order.cpEditUrl ~ '#orderShipmentsTab' }}"><strong>{{ order.reference ?: ('#' ~ order.number) }}</strong></a>
 						</td>
 						<td>{% if order.dateOrdered %}{{ order.dateOrdered|datetime('short') }}{% else %}<span class="light">-</span>{% endif %}</td>
 						<td>

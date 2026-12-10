@@ -1,6 +1,6 @@
 # Email templates
 
-Author and customize the Twig templates that render shipment emails. Audience: developers building or editing the templates referenced from **Shipments -> Settings -> Emails**. Prerequisite: a configured email (see the [emails user guide](../user-guide/emails.md)).
+Author and customize the Twig templates that render shipment emails. Prerequisite: a configured email (see the [emails user guide](../user-guide/emails.md)).
 
 An email without an HTML template path renders its body inside Craft's HTML email template (**Settings -> Email**), or Craft's default email layout when that setting is blank. That template receives `body`, `subject`, `emailKey` (`shipments_email`) and the variables in the table. A template path renders the whole email instead.
 

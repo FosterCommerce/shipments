@@ -145,6 +145,12 @@ class ShipmentLineItems extends Component
 			$pool[$lineItemId] = max(0, $pool[$lineItemId] - $allocatedQty);
 		}
 
+		foreach (Plugin::getInstance()->trackedOrders->ignoredQtysFor($order->id) as $lineItemId => $ignoredQty) {
+			if (array_key_exists($lineItemId, $pool)) {
+				$pool[$lineItemId] = max(0, $pool[$lineItemId] - $ignoredQty);
+			}
+		}
+
 		return $pool;
 	}
 

@@ -1,6 +1,6 @@
 # Querying shipments from Twig
 
-How to read shipments from front-end templates (and any CP template). Audience: developers wiring shipment data into customer-facing pages, account dashboards, or order summaries.
+How to read shipments from front-end templates (and any CP template).
 
 `Shipment` is a Craft element, so it ships with the standard `craft.shipments` element query and the standard `with(['shipments'])` eager-loading entry point on the `Order` element. There is no plugin-specific Twig tag, function, or filter; everything below is the built-in element-query API specialized to this plugin's filters.
 

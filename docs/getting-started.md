@@ -1,6 +1,6 @@
 # Getting started
 
-This walks you from `composer require` to your first saved shipment in about fifteen minutes. By the end you'll know how shipment status works, how the order page's staging form behaves, and where the automatic hooks live.
+This walks you from `composer require` to your first saved shipment. By the end you'll know how shipment status works, how the order page's staging form behaves, and where the automatic hooks live.
 
 ## 1. Install
 
@@ -15,18 +15,15 @@ In the CP you should see a **Shipments** nav item with three subnav entries: **S
 
 Create a test product, add it to a cart on your storefront, and complete the order through checkout. Or mark an existing cart complete from the Commerce CP.
 
-Out of the box **Create shipments automatically on order completion** is off and **Grouping source** is set to "One shipment group per order". So the order completes but no shipment appears yet. You'll stage one by hand next.
+By default, **Create shipments automatically on order completion** is off and **Grouping source** is set to "One shipment group per order". So the order completes but no shipment appears yet. You'll stage one by hand next.
 
 ## 3. Open the order's Shipments tab
 
 On the order edit page (`/admin/commerce/orders/{id}`) you'll see a **🚚 Shipments** tab. Click it.
 
-Nothing's saved yet, so you'll see:
+**Order requires shipping** is off, because the plugin hasn't created shipments for this order yet. Turn it on. A yellow box then lists the line items that aren't on a shipment.
 
-- A warning notice: *"This order is not fully allocated"*, listing the line items that still need to be placed on a shipment.
-- A **Create shipments** section with a pending pill, prefilled with one group claiming every unit.
-
-Leave the defaults and click **Save shipment(s)**. The plugin locks the order so two admins can't save at once, double-checks the quantities match the remaining pool, and creates the shipment.
+Click **Create shipments**. The form holds one shipment with every remaining unit. Click **Create 1 shipment**. The plugin locks the order so two admins can't save at once, checks that no line item is over-allocated, and creates the shipment.
 
 You now have one shipment.
 
@@ -42,7 +39,7 @@ The reference is `{orderReference}-s001`. It's stable, so you can match shipment
 
 ## 5. Change a status
 
-Click the shipment's reference. The **Shipment** tab shows the shipment as one package: carrier and tracking in its header, then its packages and line items. The sidebar has the status, the shipping address and notes. The **History** tab has every status change and the integration references. The **Status** dropdown lists the statuses (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
+Click the shipment's reference. The **Shipment** tab shows the shipment as one package: carrier and tracking in its header, then its packages and line items, then its integration references. The sidebar has the status, the shipping address and notes. The **History** tab has every status change. The **Status** dropdown lists the statuses (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
 
 Try this:
 

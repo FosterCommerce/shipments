@@ -18,16 +18,30 @@ use fostercommerce\shipments\Plugin;
 use RuntimeException;
 use Throwable;
 use yii\db\Expression;
+use yii\queue\RetryableJobInterface;
 
 /**
  * Outbound push for one (shipment, integration) pair. `PermanentIntegrationException`
  * marks the job failed without retry; plain `IntegrationException` lets Craft retry.
  */
-class PushShipmentJob extends BaseJob
+class PushShipmentJob extends BaseJob implements RetryableJobInterface
 {
 	public ?int $shipmentId = null;
 
 	public ?int $integrationId = null;
+
+	public function getTtr(): int
+	{
+		return 300;
+	}
+
+	/**
+	 * Retries a temporary failure, such as the provider being busy or another push for the order running.
+	 */
+	public function canRetry($attempt, $error): bool
+	{
+		return $attempt < 5 && $error instanceof IntegrationException;
+	}
 
 	public function execute($queue): void
 	{

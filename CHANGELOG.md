@@ -11,6 +11,7 @@
 > Shipments are now searchable by shipping address and shipping method. To index existing shipments, run `craft shipments/shipments/reindex`.
 
 ### Added
+- Added “Ignore items” to an order's Shipments tab, which counts the order's uncovered items as allocated outside a shipment so the order stops needing attention.
 - Added a body editor and variables to shipment emails, including the order's own fields.
 - Added a “Preview” tab to shipment emails, with a test send.
 - Added a “Duplicate” button to the email list.
@@ -18,13 +19,16 @@
 - Added `Emails::EVENT_BEFORE_SEND_EMAIL`, which can change a shipment email's recipients or content, or skip it.
 - Added `Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS`, for changing a Customer email's recipients.
 - Added the `shipments/shipments/reindex` console command, which re-indexes every shipment for search.
+- Added `Provider::acceptsLineItemChanges()`, which locks a shipment's items once an integration that can't change them has its reference.
+- Added `Deliveries::recordReported()`, which records a parcel an integration shipped outside Shipments, so the shipment page shows its carrier, tracking, ship time, cost, parcel weight and label like a booked label.
+- A shipment whose integration reported several labels shows each label as a package, with its own tracking, weight, cost and file.
+- Added `Shipments::withOrderLock()`, the per-order lock that creating, editing, deleting and restoring an order's shipments and ignoring its items all take.
 - Added the `cp.shipments.delivery.header` template hook, for markup in a carrier label's package header.
 - Added a “Shipments -> Emails” nav item for people who can manage emails but not the plugin's other settings.
 - Added each line item's options under its description on the order's Shipments tab, the shipment edit page and its Delivery tab, so lines that share a description can be told apart.
-- Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items.
+- Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items. By default, Fulfilled and Shipped lock; New, In progress and On hold shipments stay editable.
 - Added a `productTypesToIgnore` setting, so line items of product types that never ship (services, downloads) are left out of shipments and don't count as unallocated.
 - Added an `orderStatusesToCancelShipments` setting (UI: **Order statuses that cancel shipments**).
-- Added the order's unallocated line items to a shipment's Line items tab, so they can be added to that shipment.
 - Added a “Set status” bulk action to the Shipments index.
 - Added a “Suppress emails” option when changing a shipment's status, on the shipment edit page and the “Set status” bulk action.
 - Added a “Set shipments to Shipped when a carrier delivery is created” setting.
@@ -48,15 +52,18 @@
 - Read-only GraphQL: `shipments(...)` query with eager-loadable `order`, `lineItems`, `integrationReferences`.
 - CSV export via `Shipments::findForExport(ShipmentExportQuery)`.
 - Tracked orders: a `shipments_tracked_orders` table records which orders the plugin is actively watching for fulfillment. Orders without a row are invisible to the Attention page, so historical pre-install orders no longer flood it.
-- Per-order **Order requires shipping** lightswitch on the order's Shipments tab. Turning it off cascade-disables every enabled shipment on the order and drops it off the Attention page.
+- Per-order **Order requires shipping** lightswitch on the order's Shipments tab. Turning it off takes the order off the Attention page.
 - `orderStatusesToIgnore` plugin setting (UI: **Order statuses to ignore**). Orders whose Commerce status is in this list are auto-untracked on status change. Existing shipments are left intact. Adding a handle to the setting runs a one-time retroactive sweep of orders currently in that status.
 
 ### Changed
 - The order's Shipments tab is more compact. Each shipment's reference links to it, and its line items show the SKU and options on one line.
 - An order's shipments show faded while “Order requires shipping” is off.
-- The shipment page has two tabs. **Shipment** shows the shipment as one package, then its rates; **History** shows status changes and integration references. The Delivery, Line items, Integration references and Status history tabs are gone.
+- The shipment page has two tabs. **Shipment** shows the shipment as one package, then its rates and integration references; **History** shows status changes. The Delivery, Line items, Integration references and Status history tabs are gone.
 - The status, shipping address and notes are in the shipment page's sidebar.
-- An order's Shipments tab shows ⚠️ in place of 🚚 while it has items on no shipment.
+- An order's Shipments tab shows ⚠️ in place of 🚚 while it has items not on a shipment.
+- Create shipments can take part of an order's remaining items; the rest stay for a later shipment.
+- “Create shipments” can now add units to an existing shipment.
+- The order link on the Attention page opens the order's Shipments tab.
 - The shipment page's “Create delivery” button reads “Book with {carrier}”, naming the selected rate's carrier.
 - Suppress emails and the status change note show only after the status changes, and Suppress emails only when the new status sends an email.
 - A shipment's package shows its carrier, tracking and date in its header, the same for typed-in tracking, integrations and carrier labels, then each label package and the line items. Its actions (Enter tracking details, Void, Retrieve documents) are in a menu. Earlier voided and failed carrier requests are collapsed under it.
@@ -69,7 +76,7 @@
 - Replaced the user-editable `ShipmentStatus` model with a fixed enum.
 - Plugin settings moved off `settingsHtml()` to a custom CP route (the delta wrapper on the default form silently strips POST).
 - Staging submissions serialize via `Craft::$app->getMutex()` per-order, and `applyTransition` serializes per-shipment while re-reading canonical state under the lock.
-- Shipment reference allocation (`{orderRef}-sNNN`) retries once on `DuplicateShipmentReferenceException` for concurrent creates on the same order.
+- Shipment reference allocation (`{orderRef}-sNNN`) retries twice on `DuplicateShipmentReferenceException` for concurrent creates on the same order.
 - Transition emails are enqueued via a DB-backed queue event fired inside the DB transaction, making the push atomic with the status write.
 - Status history records the source integration handle and the external code it sent on every transition, with batched user/integration lookups to avoid N+1s.
 
