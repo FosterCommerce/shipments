@@ -31,6 +31,7 @@ use craft\services\Elements;
 use craft\services\Gql;
 use craft\services\ProjectConfig;
 use craft\services\UserPermissions;
+use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
 use fostercommerce\shipments\db\Table;
@@ -67,6 +68,7 @@ use fostercommerce\shipments\services\Shipping;
 use fostercommerce\shipments\services\TrackedOrders;
 use fostercommerce\shipments\services\TransitionEmails;
 use fostercommerce\shipments\web\assets\cp\ShipmentsCpAsset;
+use fostercommerce\shipments\web\twig\CraftVariableBehavior;
 use Throwable;
 use yii\base\Event;
 
@@ -168,6 +170,7 @@ class Plugin extends \craft\base\Plugin
 		$this->registerOrderEditTemplateHook();
 		$this->registerElementType();
 		$this->registerOrderEagerLoadingMap();
+		$this->registerCraftVariable();
 		$this->registerGraphQl();
 		$this->registerPermissions();
 		$this->registerPostiePacking();
@@ -708,6 +711,15 @@ class Plugin extends \craft\base\Plugin
 				];
 			},
 		);
+	}
+
+	private function registerCraftVariable(): void
+	{
+		Event::on(CraftVariable::class, CraftVariable::EVENT_INIT, static function (Event $event): void {
+			/** @var CraftVariable $variable */
+			$variable = $event->sender;
+			$variable->attachBehavior(self::HANDLE, CraftVariableBehavior::class);
+		});
 	}
 
 	/**
