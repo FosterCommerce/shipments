@@ -29,7 +29,6 @@
 		initManualTracking();
 		initLineItemsEditor();
 		initPushIntegrationButtons();
-		initIntegrationReferencesRepeater();
 		initIntegrationProviderPanels();
 		initCarrierMappings();
 		initShipDateAutosave();
@@ -333,9 +332,8 @@
 					return quantityOf(qtyInput) > 0;
 				});
 			}).length;
-			const isBalanced = leftToPlace === 0 && overPlaced === 0;
-
-			// Shown only while the quantities don't add up, since the button already says what it will do
+			// Placing too many blocks the create; leaving some for later only gets a note
+			stagingStatus.classList.toggle('shipments-staging-status-error', overPlaced > 0);
 			if (overPlaced > 0) {
 				stagingStatus.textContent = Craft.t('shipments', 'orderTab.staging.overPlaced', { count: overPlaced });
 			} else if (leftToPlace > 0) {
@@ -343,8 +341,12 @@
 			} else {
 				stagingStatus.textContent = '';
 			}
-			saveButton.textContent = Craft.t('shipments', 'orderTab.staging.createCount', { count: shipmentCount });
-			saveButton.disabled = !isBalanced || shipmentCount === 0;
+			// Adding to an existing shipment saves rather than creates
+			const addsToExisting = [...stagingContainer.querySelectorAll('.shipments-staging-target-select')].some(function (targetSelect) {
+				return targetSelect.value !== '';
+			});
+			saveButton.textContent = Craft.t('shipments', addsToExisting ? 'orderTab.staging.saveCount' : 'orderTab.staging.createCount', { count: shipmentCount });
+			saveButton.disabled = overPlaced > 0 || shipmentCount === 0;
 		}
 
 		function buildGroupHeader(groupElement) {
@@ -415,6 +417,15 @@
 			groupElement.className = 'shipments-card shipments-card-new shipments-staging-group';
 			groupElement.setAttribute('data-group-index', groupIndex);
 
+			const sourceTarget = stagingContainer.querySelector('.shipments-staging-target');
+			if (sourceTarget) {
+				const targetRow = sourceTarget.cloneNode(true);
+				const targetSelect = targetRow.querySelector('select');
+				targetSelect.value = '';
+				targetSelect.id = 'shipments-staging-target-' + groupIndex;
+				targetRow.querySelector('label').htmlFor = targetSelect.id;
+				groupElement.appendChild(targetRow);
+			}
 			groupElement.appendChild(buildGroupHeader(groupElement));
 			groupElement.appendChild(buildGroupTable(groupIndex));
 
@@ -429,6 +440,11 @@
 
 		stagingContainer.addEventListener('input', function (event) {
 			if (event.target && event.target.classList.contains('shipments-staging-qty')) {
+				recompute();
+			}
+		});
+		stagingContainer.addEventListener('change', function (event) {
+			if (event.target && event.target.classList.contains('shipments-staging-target-select')) {
 				recompute();
 			}
 		});
@@ -469,6 +485,10 @@
 			stagingContainer.querySelectorAll('.shipments-staging-group').forEach(function (groupElement) {
 				const groupIndex = groupElement.getAttribute('data-group-index');
 				payload.groups[groupIndex] = {};
+				const targetSelect = groupElement.querySelector('.shipments-staging-target-select');
+				if (targetSelect && targetSelect.value !== '') {
+					payload.groups[groupIndex].shipmentId = targetSelect.value;
+				}
 				groupElement.querySelectorAll('input.shipments-staging-qty').forEach(function (qtyInput) {
 					payload.groups[groupIndex][qtyInput.getAttribute('data-line-item-id')] = qtyInput.value;
 				});
@@ -492,47 +512,6 @@
 
 		renumberGroups();
 		recompute();
-	}
-
-	function initIntegrationReferencesRepeater() {
-		const referencesContainer = document.getElementById('shipments-integration-references');
-		const addReferenceButton = document.getElementById('shipments-add-reference');
-		const referenceTemplate = document.getElementById('shipments-reference-template');
-		if (!referencesContainer || !addReferenceButton || !referenceTemplate) {
-			return;
-		}
-
-		function nextReferenceIndex() {
-			return referencesContainer.querySelectorAll('.shipments-integration-reference').length;
-		}
-
-		function bindRemoveReference(row) {
-			const removeButton = row.querySelector('.shipments-remove-reference');
-			if (!removeButton) {
-				return;
-			}
-			removeButton.addEventListener('click', function () {
-				row.remove();
-			});
-		}
-
-		referencesContainer.querySelectorAll('.shipments-integration-reference').forEach(bindRemoveReference);
-
-		addReferenceButton.addEventListener('click', function () {
-			// Clone the inert `<template>` contents as a structured fragment, then swap
-			// `__INDEX__` in name attributes only. No HTML string parsing.
-			const referenceIndex = nextReferenceIndex();
-			const fragment = referenceTemplate.content.cloneNode(true);
-			fragment.querySelectorAll('[name]').forEach(function (inputElement) {
-				const currentName = inputElement.getAttribute('name') || '';
-				inputElement.setAttribute('name', currentName.replace(/__INDEX__/g, String(referenceIndex)));
-			});
-			const newRow = fragment.firstElementChild;
-			referencesContainer.appendChild(fragment);
-			if (newRow) {
-				bindRemoveReference(newRow);
-			}
-		});
 	}
 
 	// Order requires shipping lightswitch.
@@ -598,6 +577,28 @@
 	// Surfaces only when the order has trashed shipments AND the toggle is on. POSTs to the
 	// restore action and reloads on success so the existing-shipments list reflects the
 	// restored rows and the trashed-count drops.
+	// Ignore items and Stop ignoring post for the order, then reload so the tab and Attention count update
+	document.querySelectorAll('[data-shipments-tracked-action]').forEach(function (actionButton) {
+		actionButton.addEventListener('click', function () {
+			if (actionButton.dataset.confirm && !window.confirm(actionButton.dataset.confirm)) {
+				return;
+			}
+			actionButton.disabled = true;
+			Craft.sendActionRequest('POST', actionButton.dataset.shipmentsTrackedAction, {
+				data: { orderId: actionButton.dataset.orderId },
+			}).then(function (response) {
+				if (response?.data?.message) {
+					Craft.cp.displayNotice(response.data.message);
+				}
+				markMainFormClean();
+				window.location.reload();
+			}).catch(function (error) {
+				actionButton.disabled = false;
+				Craft.cp.displayError(error?.response?.data?.message || Craft.t('shipments', 'error.couldNotUpdateOrder'));
+			});
+		});
+	});
+
 	const restorePane = document.querySelector('[data-shipments-restore-pane]');
 	const restoreButton = document.getElementById('shipments-restore-button');
 	if (restorePane && restoreButton) {

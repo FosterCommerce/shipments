@@ -2,7 +2,7 @@
 
 Every table the plugin creates, keyed. Source of truth: `src/migrations/Install.php`.
 
-`Install.php` holds the full layout. The plugin is in production, so every schema change also ships an incremental `m*` migration that carries existing installs forward. See the `feedback_schema_workflow.md` note.
+`Install.php` holds the full layout. The plugin is in production, so every schema change also ships an incremental `m*` migration that carries existing installs forward.
 
 ## `shipments_shipments`
 
@@ -163,6 +163,7 @@ Which completed orders the plugin is actively watching for fulfillment, plus eac
 | `evaluatedAt`           | datetime    | When `shippable` was last computed.                                                          |
 | `orderStatusAdvancedAt` | datetime    | When the order was auto-advanced after a shipment reached `shipped`.                         |
 | `trackedAt`             | datetime    | When the row was first inserted. Never overwritten.                                          |
+| `ignoredLineItems`      | JSON        | `lineItemId => {qty, userId, date}`: the quantities staff ignored.                            |
 | `dateCreated`           | datetime    |                                                                                              |
 | `dateUpdated`           | datetime    |                                                                                              |
 | `uid`                   | uid         |                                                                                              |
@@ -171,7 +172,7 @@ Indexed on `(state, shippable, underAllocated)` for the Attention page filter.
 
 ## `shipments_deliveries`
 
-Per-shipment carrier booking attempts.
+Per-shipment carrier booking attempts, plus parcels an integration reported (`metadata.reported`).
 
 | Column           | Type                 | Notes                                                                                                |
 |------------------|----------------------|------------------------------------------------------------------------------------------------------|
@@ -187,7 +188,7 @@ Per-shipment carrier booking attempts.
 | `trackingUrl`    | text                 | Primary tracking URL.                                                                                |
 | `costAmount`     | varchar(64)          | Recorded cost in exact integer minor units.                                                          |
 | `costCurrency`   | varchar(3)           | ISO currency paired with the recorded cost.                                                          |
-| `metadata`       | JSON                 | Provider recovery data and cost provenance.                                                          |
+| `metadata`       | JSON                 | Provider recovery data and cost provenance. A reported parcel adds `reported`, `shippedAt`, `parcelWeight` and `parcelWeightUnit`. |
 | `requestData`    | JSON                 | Options and selected quote at submission.                                                            |
 | `references`     | JSON                 | Typed BOL, PRO, master, and package references.                                                      |
 | `documents`      | JSON                 | Per-delivery document `assetId`, stored `filename`, `mimeType`, optional `contentHash`, package sequence, purpose, and tracking reference.          |

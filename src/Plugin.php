@@ -24,6 +24,7 @@ use craft\events\RegisterGqlTypesEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\events\TemplateEvent;
+use craft\helpers\DateTimeHelper;
 use craft\helpers\ElementHelper;
 use craft\helpers\UrlHelper;
 use craft\services\Elements;
@@ -42,6 +43,7 @@ use fostercommerce\shipments\events\RegisterShipmentRulesEvent;
 use fostercommerce\shipments\events\ShipmentStatusChangedEvent;
 use fostercommerce\shipments\gql\interfaces\elements\Shipment as ShipmentGqlInterface;
 use fostercommerce\shipments\gql\queries\Shipment as ShipmentGqlQuery;
+use fostercommerce\shipments\models\Delivery;
 use fostercommerce\shipments\models\Settings;
 use fostercommerce\shipments\queue\jobs\AdvanceOrderStatusJob;
 use fostercommerce\shipments\rules\PostiePackingRule;
@@ -122,7 +124,7 @@ class Plugin extends \craft\base\Plugin
 
 	public bool $hasCpSection = true;
 
-	public string $schemaVersion = '1.4.0';
+	public string $schemaVersion = '1.5.0';
 
 	public static function getInstance(): static
 	{
@@ -447,7 +449,6 @@ class Plugin extends \craft\base\Plugin
 		/** @var Shipment|null $lockingShipment */
 		$lockingShipment = $shipmentQuery
 			->orderId($order->id)
-			->status(null)
 			->shipmentStatus($settings->shipmentStatusesToLockOrders)
 			->one();
 		if ($lockingShipment === null) {
@@ -942,6 +943,15 @@ class Plugin extends \craft\base\Plugin
 			'trackedShippable' => $trackedShippable,
 			'isOrderStatusIgnored' => $isOrderStatusIgnored,
 			'isTracked' => $isTracked,
+			// Shipments the Create shipments modal can add units to: not cancelled, unlocked items and no carrier label
+			'addableShipments' => array_values(array_filter($shipments, fn (Shipment $shipment): bool => $shipment->getStatusEnum() !== Status::Cancelled
+				&& $this->shipments->lineItemsLockReason($shipment) === null
+				&& ! $this->deliveries->getLatestForShipment((int) $shipment->id) instanceof Delivery)),
+			'ignoredLineItems' => array_map(static fn (array $ignoredLineItem): array => [
+				'qty' => $ignoredLineItem['qty'],
+				'user' => $ignoredLineItem['userId'] !== null ? Craft::$app->getUsers()->getUserById($ignoredLineItem['userId']) : null,
+				'date' => DateTimeHelper::toDateTime($ignoredLineItem['date']),
+			], $this->trackedOrders->ignoredLineItemsFor((int) $order->id)),
 		], View::TEMPLATE_MODE_CP);
 	}
 

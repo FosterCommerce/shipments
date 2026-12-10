@@ -14,21 +14,22 @@ Check:
 
 Workaround: stage from the order tab by hand, or run `./craft shipments/shipments/rebuild 1234`.
 
-## "This order is not fully allocated" notice won't go away
+## "N items aren't included in a shipment" won't go away
 
-Every non-ignored line item has to be fully covered by the order's shipments. The notice lists the line items that still have quantity.
+Every non-ignored line item has to be fully covered by the order's shipments. The yellow box lists the line items that still have quantity.
 
 Check:
 
 1. Trashed shipments don't count. Restore one from the order's Shipments tab, or create a new shipment for the remaining quantity.
 2. If the math looks wrong, check **Shipments -> Settings -> General -> Line item statuses to ignore** and **Product types to ignore**. Line items matching either don't count as unallocated.
+3. If the items went out another way, click **Ignore items**; see [ignoring items](./creating-shipments.md#ignoring-items).
 
 ## Create button stuck disabled in the Create shipments form
 
-The create button turns on only when each line item's quantities across the new shipments add up to what remains. The line under the shipments says what's off:
+The create button stays off while no shipment has a quantity, or while a line item's quantities across the new shipments add up to more than remains. The line under the shipments says what's off:
 
 - "N more than the order has": lower a quantity. The input that's over shows red.
-- "N items left to place": raise a quantity, or split into another shipment.
+- "N items left to allocate" is only a note. Those items stay on the order for a later shipment.
 
 If the numbers look right but the button stays off, the page may be stale; reload.
 
@@ -65,7 +66,7 @@ Open the shipment page and look at the last push error in the sidebar, under the
 - **4xx from the remote**: the remote rejected the payload. Usually a mapping or payload format issue; see [custom providers](../dev-guide/custom-providers.md) for your provider.
 
 Retry behavior:
-- A normal integration error lets Craft's queue retry on its default schedule.
+- A normal integration error retries on its own, up to five attempts.
 - A permanent integration error marks the job failed and stops retrying. Find it in the queue, fix the root cause, and requeue.
 
 ## An integration webhook isn't changing the shipment
@@ -103,7 +104,7 @@ The order's status moved into one listed under **Shipments -> Settings -> Genera
 
 To undo it, move the order to a status that isn't on that list. Each shipment the cascade canceled goes back to the status it held before. Shipments that were already canceled stay canceled: the plugin only restores the ones it canceled itself.
 
-If a shipment doesn't come back, check its **Status history**. A status change written after the cancellation, by an admin or by an integration, takes that shipment out of scope for the restore.
+If a shipment doesn't come back, check its **History** tab. A status change written after the cancellation, by an admin or by an integration, takes that shipment out of scope for the restore.
 
 ## Order's lightswitch is grayed out
 

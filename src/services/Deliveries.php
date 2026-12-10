@@ -186,6 +186,45 @@ class Deliveries extends Component
 	}
 
 	/**
+	 * Records a parcel an integration shipped outside Shipments, so the shipment page shows it the way it shows a booked label.
+	 *
+	 * Later calls with the same external id update that delivery. Label files are kept when a document volume is set.
+	 *
+	 * @throws RuntimeException
+	 */
+	public function recordReported(Shipment $shipment, Integration $integration, DeliveryResult $result): Delivery
+	{
+		return $this->locked((int) $shipment->id, function () use ($shipment, $integration, $result): Delivery {
+			$delivery = collect($this->getForShipment((int) $shipment->id))->first(
+				static fn (Delivery $existing): bool => $existing->integrationId === $integration->id && $existing->externalId === $result->externalId,
+			) ?? new Delivery([
+				'shipmentId' => $shipment->id,
+				'integrationId' => $integration->id,
+				'operationId' => StringHelper::UUID(),
+				'metadata' => [
+					'reported' => true,
+				],
+			]);
+
+			$this->mergeResult($delivery, $result);
+			$delivery->status = 'created';
+			$this->saveOrFail($delivery);
+
+			if ($result->documents !== [] && $delivery->documents === []) {
+				try {
+					$this->storeResultDocuments($delivery, $result);
+					$this->saveOrFail($delivery);
+				} catch (DeliveryRejectedException $deliveryRejectedException) {
+					// No document volume is set, so the parcel is recorded without its label file
+					Craft::info($deliveryRejectedException->getMessage(), Plugin::HANDLE);
+				}
+			}
+
+			return $delivery;
+		});
+	}
+
+	/**
 	 * Retrieve documents for an unfinished delivery without purchasing shipping.
 	 *
 	 * @throws RuntimeException

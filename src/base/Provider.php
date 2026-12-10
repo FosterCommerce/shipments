@@ -90,6 +90,15 @@ abstract class Provider extends SavableComponent implements ProviderInterface
 	}
 
 	/**
+	 * Return false when the remote system can't change a shipment's items after receiving it.
+	 * Staff then can't change items on a shipment that has a reference for this integration.
+	 */
+	public function acceptsLineItemChanges(): bool
+	{
+		return true;
+	}
+
+	/**
 	 * Cancel the shipment on the remote system. Override to handle; the default throws.
 	 *
 	 * @throws IntegrationException

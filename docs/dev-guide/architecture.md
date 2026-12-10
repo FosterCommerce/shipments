@@ -1,6 +1,6 @@
 # Architecture reference
 
-How the pieces fit together. Audience: developers extending or integrating with the plugin.
+How the pieces fit together.
 
 ## Data model
 
@@ -30,7 +30,7 @@ One fixed-vocabulary status stored as a string code:
 |----------|------------------------------------|--------------------------------------------------------------------|
 | `Status` | Merchant / 3PL, or an integration  | `new`, `in_progress`, `on_hold`, `fulfilled`, `shipped`, `cancelled` |
 
-The vocabulary is fixed; integration-specific external codes map in via `IntegrationStatusMaps`. Reaching `shipped` advances the shipment's Commerce order (see below). While `lockOrdersInFulfillment` is on, an `Order::EVENT_BEFORE_SAVE` handler (`Plugin::refuseOrderChangesInFulfillment()`) blocks a change to a completed order's line items or total if a shipment on it has a status in `shipmentStatusesToLockOrders`. The handler adds an error on `lineItems`, and `saveElement()` returns false. `ShipmentsController::actionSaveLineItems()` refuses a CP edit to the line items of a shipment whose status `Settings::isLockingStatus()` matches. The controller makes the check, since integration pulls write line items through `Shipments::saveLineItems()`. See [status vocabulary](../user-guide/status-vocabulary.md) for the meaning of each case.
+The vocabulary is fixed; integration-specific external codes map in via `IntegrationStatusMaps`. Reaching `shipped` advances the shipment's Commerce order (see below). While `lockOrdersInFulfillment` is on, an `Order::EVENT_BEFORE_SAVE` handler (`Plugin::refuseOrderChangesInFulfillment()`) blocks a change to a completed order's line items or total if a shipment on it has a status in `shipmentStatusesToLockOrders`. The handler adds an error on `lineItems`, and `saveElement()` returns false. `Shipments::lineItemsLockReason()` refuses a CP change to a shipment's line items while its status locks or an integration that rejects item changes has its reference. `actionSave()` and Create shipments call it; integration pulls through `saveLineItems()` don't. See [status vocabulary](../user-guide/status-vocabulary.md) for the meaning of each case.
 
 ## Write paths, all route through one service
 
@@ -57,7 +57,7 @@ Inside that method, in order:
 6. Fire `EVENT_SHIPMENT_STATUS_CHANGED` **inside** the transaction. Listeners that push queue jobs (`TransitionEmails`, the order-advance hook) ride the same DB connection; Craft's default queue is DB-backed, so the job push is atomic with the status write.
 7. Commit. Release the mutex.
 
-Same pattern for `Shipments::createFromStagingPost` (per-order mutex instead; pool validation under the lock).
+The order lock (`Shipments::withOrderLock`) covers creating, adding to, editing, deleting and restoring an order's shipments, and ignoring its items.
 
 ## Order advance on `shipped`
 
@@ -67,7 +67,7 @@ Same pattern for `Shipments::createFromStagingPost` (per-order mutex instead; po
 
 | Service                      | Responsibility                                                                                                              |
 |------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `Shipments`                  | Lifecycle orchestrator. `applyTransition`, `createFromStagingPost`, `saveManual`, `applyUpdate`, `cancelAllForOrder`, `restoreCancelledForOrder`, history hydration, export. |
+| `Shipments`                  | Lifecycle orchestrator. `applyTransition`, `createFromStagingPost`, `withOrderLock`, `lineItemsLockReason`, `saveManual`, `applyUpdate`, `cancelAllForOrder`, `restoreCancelledForOrder`, history hydration, export. |
 | `ShipmentLineItems`          | Allocation math. `remainingPoolFor`, `overflowIfCounted`, `isOrderUnderAllocated`, `findUnderAllocatedOrderIds`.             |
 | `ShipmentReferences`         | `{orderRef}-sNNN` allocation with collision retry.                                                                           |
 | `Rules`                      | Rules-engine registry + `planFor` orchestration.                                                                            |
@@ -77,7 +77,7 @@ Same pattern for `Shipments::createFromStagingPost` (per-order mutex instead; po
 | `Emails`                     | Email CRUD + render + send.                                                                                                 |
 | `TransitionEmails`           | `toCode -> email[]` bindings. Event listener for `EVENT_SHIPMENT_STATUS_CHANGED`.                                            |
 | `ShipmentFieldLayouts`       | Project-config-backed field layout for `Shipment`.                                                                          |
-| `TrackedOrders`              | Owns `shipments_tracked_orders`. `evaluateAndUpsert`, `markActive`, `markIgnored`, `recomputeUnderAllocation`, `sweepForNewlyIgnoredStatuses`. Drives the Attention page filter. When an order's status moves into `orderStatusesToIgnore` it flips the row to `ignored` (off the Attention page); shipments are left intact. |
+| `TrackedOrders`              | Owns `shipments_tracked_orders`. `evaluateAndUpsert`, `markActive`, `markIgnored`, `ignoreLineItems`, `stopIgnoringLineItems`, `recomputeUnderAllocation`, `sweepForNewlyIgnoredStatuses`. Drives the Attention page filter. When an order's status moves into `orderStatusesToIgnore` it flips the row to `ignored` (off the Attention page); shipments are left intact. |
 
 ## Events
 
@@ -99,7 +99,7 @@ Auto-creation is wired in `Plugin::init()` via `Event::on(Order::class, Order::E
 |----------------------------|---------------------------------------------------------------|----------------------------------------------------------------------------|
 | `CreateShipmentsJob`       | Nothing in `src/`; available for callers that want to defer creation | Wraps `Shipments::createFor` for queue execution. The plugin itself runs `createFor` synchronously on `Order::EVENT_AFTER_COMPLETE_ORDER`, so admins see new shipments immediately after checkout. Use this job from a custom listener to push creation off the request path. |
 | `AdvanceOrderStatusJob`    | The order-advance hook on `EVENT_SHIPMENT_STATUS_CHANGED`      | Advances a shipment's Commerce order to the configured target status after the shipment reaches `shipped`. |
-| `PushShipmentJob`          | Per-shipment push button; custom listeners                    | Calls `$provider->sendShipmentWithEvents($shipment, $order)`. Permanent-vs-retryable. |
+| `PushShipmentJob`          | Per-shipment push button; custom listeners                    | Calls `$provider->sendShipmentWithEvents($shipment, $order)`. Permanent-vs-retryable, up to five attempts. |
 | `RecomputeAllocationJob`   | The Attention page, after an order's shipments change          | Recomputes the cached `underAllocated` verdict for the given orders.       |
 | `SendShipmentEmailJob`     | `TransitionEmails::onShipmentStatusChanged` (via event)       | Renders + sends one email.                                                 |
 
@@ -107,22 +107,23 @@ Auto-creation is wired in `Plugin::init()` via `Event::on(Order::class, Order::E
 
 ```text
 yii\base\UserException
-├── AllocationMismatchException         (staging totals vs pool diverge)
+├── AllocationMismatchException         (staging totals exceed the pool)
 ├── AllocationOverflowException         (restore would over-allocate)
-├── DuplicateShipmentReferenceException (reference collision; retriable once)
+├── DuplicateShipmentReferenceException (reference collision; three attempts)
 ├── IntegrationStatusMapException       (map row save failed)
+├── OrderLockedException                (order lock held past 10 s)
 └── OrderNotCompletedException          (shipment creation on non-completed order)
 
 yii\base\Exception
-└── IntegrationException                (retryable integration error)
+└── IntegrationException                (retryable integration error, up to five attempts)
     └── PermanentIntegrationException   (non-retryable; PushShipmentJob stops)
 ```
 
 ## Concurrency model
 
-- **Staging submit lock:** `Craft::$app->getMutex()->acquire("shipments:order:{$orderId}:staging", 10)`. Two concurrent Save clicks on the same order serialize.
+- **Order lock:** `Shipments::withOrderLock()` takes `shipments:order:{$orderId}:staging` for 10 s around creating, adding to, editing, deleting and restoring an order's shipments, and ignoring its items. Nested calls reuse it. Past 10 s it throws `OrderLockedException`.
 - **Transition lock:** `shipments:shipment:{$shipmentId}:transition`. Two concurrent status changes on the same shipment serialize.
-- **Reference retry:** on `DuplicateShipmentReferenceException`, `persistSinglePlanWithReferenceRetry` retries up to 3 times.
+- **Reference retry:** on `DuplicateShipmentReferenceException`, `persistSinglePlanWithReferenceRetry` makes three attempts.
 
 ## Elements, queries, GraphQL
 

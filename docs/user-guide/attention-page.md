@@ -20,13 +20,13 @@ Shows up when:
 
 Each row shows:
 
-- **Order**, links to the Commerce order edit page.
+- **Order**, links to the order's Shipments tab.
 - **Date**, the order date.
 - **Customer**, links to the customer's Craft user record.
 - **Missing**, the number of line items that still need quantity.
 - **Fix** button, links straight to the order's Shipments tab so you can stage the missing shipment.
 
-**Clearing a row:** stage shipments that cover the missing quantity. The row drops off on the next page load.
+**Clearing a row:** stage shipments that cover the missing quantity, or click **Ignore items** on the order's Shipments tab. The row drops off on the next page load.
 
 When an inbound integration webhook sends a status code that isn't mapped, the shipment is left untouched and nothing is recorded. Add a mapping for any code you want to act on; see [integrations](./integrations.md).
 
@@ -36,9 +36,9 @@ The Shipments subnav shows a count badge on **Attention needed** equal to the nu
 
 ## Who sees it
 
-Any user with `shipments-viewShipments` can open the page and the **Fix** buttons. Staging the missing shipment from the order's Shipments tab needs `shipments-editShipments`.
+Any user with `shipments-viewShipments` can open the page and the **Fix** buttons. Staging the missing shipment or ignoring items on the order's Shipments tab needs `shipments-editShipments`.
 
 ## Limits
 
 - No email alerts when rows appear. If you want push alerts, have your developer build a listener on the plugin's status-change event (see the [events reference](../reference/events.md)).
-- No auto-resolve for under-allocated orders. You stage the missing shipment by hand.
+- No auto-resolve for under-allocated orders. You stage the missing shipment or ignore the items by hand.

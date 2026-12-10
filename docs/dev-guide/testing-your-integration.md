@@ -84,7 +84,7 @@ Check the shipment's **History** tab: there should be a row with `sourceIntegrat
 
 ## 4. Push path
 
-From the shipments element index, select your test shipment -> **Actions** -> **Push to {your integration name}**. A `PushShipmentJob` queues.
+Open the test shipment and click **Push** under your integration in the sidebar. A `PushShipmentJob` queues.
 
 ```sh
 ./craft queue/run
@@ -119,7 +119,7 @@ Each webhook returns 200, but the shipment's status does not change: an unmapped
 
 - **Signature verification passes locally but fails in staging.** Usually a trailing newline or BOM in the env var. `App::parseEnv` doesn't trim; the vendor's secret usually has no surrounding whitespace.
 - **Shipment resolves but transition silently doesn't happen.** The external code isn't mapped, so it resolves to null and is skipped. Add a mapping for it.
-- **Push fails once then retries forever.** The provider is throwing `IntegrationException` when it should throw `PermanentIntegrationException`. Review the error taxonomy in [custom-providers.md](./custom-providers.md).
+- **Push fails five times on a bad config.** The provider throws `IntegrationException` where it should throw `PermanentIntegrationException`. Review the error taxonomy in [custom-providers.md](./custom-providers.md).
 - **Queue job dies with a lock error.** Two pushes on the same shipment are queuing at the same time. The per-shipment mutex on `applyTransition` serializes transitions, not pushes, the push itself doesn't need a lock, but your provider shouldn't assume the shipment state stays frozen during the request.
 
 ## Staging

@@ -172,6 +172,14 @@ class Delivery extends Model
 		return ! in_array($this->status, ['failed', 'voided'], true);
 	}
 
+	/**
+	 * Whether an integration shipped this parcel outside Shipments, so Shipments has no carrier call to make for it.
+	 */
+	public function getIsReported(): bool
+	{
+		return ($this->metadata['reported'] ?? false) === true;
+	}
+
 	public function getCanMarkVoided(): bool
 	{
 		return $this->externalId !== null

@@ -10,7 +10,10 @@ use craft\commerce\elements\Order;
 use craft\commerce\models\OrderStatus;
 use craft\commerce\Plugin as Commerce;
 use craft\db\Query;
+use craft\elements\User;
 use craft\events\ConfigEvent;
+use craft\helpers\DateTimeHelper;
+use craft\helpers\Json;
 use DateTime;
 use fostercommerce\shipments\db\Table;
 use fostercommerce\shipments\elements\Shipment;
@@ -18,6 +21,7 @@ use fostercommerce\shipments\enums\TrackedOrderShippable;
 use fostercommerce\shipments\enums\TrackedOrderState;
 use fostercommerce\shipments\enums\TrackedOrderUnderAllocated;
 use fostercommerce\shipments\errors\AllocationOverflowException;
+use fostercommerce\shipments\errors\OrderLockedException;
 use fostercommerce\shipments\Plugin;
 use fostercommerce\shipments\records\TrackedOrder as TrackedOrderRecord;
 use Illuminate\Support\Collection;
@@ -128,6 +132,8 @@ class TrackedOrders extends Component
 		if (! $record instanceof TrackedOrderRecord) {
 			return;
 		}
+
+		$this->trimIgnoredToUncovered($order, $record);
 
 		$plugin = Plugin::getInstance();
 		$underAllocated = $plugin->shipmentLineItems->isOrderUnderAllocated($order)
@@ -337,6 +343,83 @@ class TrackedOrders extends Component
 	}
 
 	/**
+	 * @return array<int, array{qty: int, userId: ?int, date: string}> lineItemId => what staff told Shipments to ignore
+	 */
+	public function ignoredLineItemsFor(int $orderId): array
+	{
+		$storedItems = $this->findForOrderId($orderId)?->ignoredLineItems;
+		$decodedItems = is_string($storedItems) ? Json::decode($storedItems) : $storedItems;
+		if (! is_array($decodedItems)) {
+			return [];
+		}
+
+		$ignoredLineItems = [];
+		foreach ($decodedItems as $lineItemId => $ignoredLineItem) {
+			if (! is_array($ignoredLineItem)) {
+				continue;
+			}
+
+			$ignoredLineItems[(int) $lineItemId] = [
+				'qty' => (int) ($ignoredLineItem['qty'] ?? 0),
+				'userId' => isset($ignoredLineItem['userId']) ? (int) $ignoredLineItem['userId'] : null,
+				'date' => (string) ($ignoredLineItem['date'] ?? ''),
+			];
+		}
+
+		return $ignoredLineItems;
+	}
+
+	/**
+	 * @return array<int, int> lineItemId => qty staff told Shipments to ignore
+	 */
+	public function ignoredQtysFor(int $orderId): array
+	{
+		return array_map(static fn (array $ignoredLineItem): int => $ignoredLineItem['qty'], $this->ignoredLineItemsFor($orderId));
+	}
+
+	/**
+	 * Ignores the order's uncovered quantities, so the order stops needing attention.
+	 *
+	 * Only today's uncovered quantities are ignored; items added to the order later still need a shipment.
+	 *
+	 * @return int units ignored
+	 * @throws OrderLockedException
+	 */
+	public function ignoreLineItems(Order $order, User $user): int
+	{
+		if ($order->id === null) {
+			throw new InvalidArgumentException('Cannot ignore items on an order without an id.');
+		}
+
+		// The order lock, so the uncovered quantities can't change between the read and the write
+		return Plugin::getInstance()->getShipments()->withOrderLock($order->id, fn (): int => $this->ignoreUncoveredQtys($order, $user));
+	}
+
+	/**
+	 * @return int units no longer ignored
+	 */
+	public function stopIgnoringLineItems(Order $order): int
+	{
+		if ($order->id === null) {
+			return 0;
+		}
+
+		$record = $this->findForOrderId($order->id);
+		if (! $record instanceof TrackedOrderRecord) {
+			return 0;
+		}
+
+		$ignoredCount = array_sum($this->ignoredQtysFor($order->id));
+
+		$record->ignoredLineItems = null;
+		$record->save(false);
+
+		$this->recomputeUnderAllocation($order);
+
+		return $ignoredCount;
+	}
+
+	/**
 	 * Restore the order's trashed shipments, in reference order.
 	 *
 	 * `beforeRestore` runs the allocation guard, so any shipment that would over-allocate the pool stays trashed.
@@ -364,7 +447,7 @@ class TrackedOrders extends Component
 				} else {
 					$skipped++;
 				}
-			} catch (AllocationOverflowException) {
+			} catch (AllocationOverflowException|OrderLockedException) {
 				$skipped++;
 			}
 		}
@@ -373,5 +456,59 @@ class TrackedOrders extends Component
 			'restored' => $restored,
 			'skipped' => $skipped,
 		];
+	}
+
+	/**
+	 * A shipment that takes ignored units, from staff or an integration, wins over the ignore, so shipped plus ignored stays within what was ordered.
+	 */
+	private function trimIgnoredToUncovered(Order $order, TrackedOrderRecord $record): void
+	{
+		$ignoredLineItems = $this->ignoredLineItemsFor((int) $order->id);
+		if ($ignoredLineItems === []) {
+			return;
+		}
+
+		$plugin = Plugin::getInstance();
+		$shippableUnits = $plugin->shipmentLineItems->shippableUnitsFor($order);
+		$allocatedQtys = $plugin->shipmentLineItems->allocatedQtysFor((int) $order->id);
+
+		$trimmedLineItems = [];
+		foreach ($ignoredLineItems as $lineItemId => $ignoredLineItem) {
+			$uncoveredQty = max(0, ($shippableUnits[$lineItemId] ?? 0) - ($allocatedQtys[$lineItemId] ?? 0));
+			$ignoredLineItem['qty'] = min($ignoredLineItem['qty'], $uncoveredQty);
+			if ($ignoredLineItem['qty'] > 0) {
+				$trimmedLineItems[$lineItemId] = $ignoredLineItem;
+			}
+		}
+
+		if ($trimmedLineItems === $ignoredLineItems) {
+			return;
+		}
+
+		$record->ignoredLineItems = $trimmedLineItems === [] ? null : Json::encode($trimmedLineItems);
+		$record->save(false);
+	}
+
+	private function ignoreUncoveredQtys(Order $order, User $user): int
+	{
+		$orderId = (int) $order->id;
+		$record = $this->findForOrderId($orderId) ?? $this->evaluateAndUpsert($order);
+		$ignoredLineItems = $this->ignoredLineItemsFor($orderId);
+		$markedAt = DateTimeHelper::toIso8601(new DateTime());
+		$missingCoverage = Plugin::getInstance()->shipmentLineItems->getMissingCoverageFor($order);
+		foreach ($missingCoverage as $lineItemId => $missingQty) {
+			$ignoredLineItems[$lineItemId] = [
+				'qty' => ($ignoredLineItems[$lineItemId]['qty'] ?? 0) + $missingQty,
+				'userId' => $user->id,
+				'date' => $markedAt,
+			];
+		}
+
+		$record->ignoredLineItems = Json::encode($ignoredLineItems);
+		$record->save(false);
+
+		$this->recomputeUnderAllocation($order);
+
+		return array_sum($missingCoverage);
 	}
 }

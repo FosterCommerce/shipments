@@ -93,6 +93,8 @@ class Shipment extends Element
 
 	private bool $_deliveryWriteLock = false;
 
+	private bool $_ownsOrderLock = false;
+
 	/**
 	 * @var list<ShipmentLineItem>|null
 	 */
@@ -388,11 +390,23 @@ class Shipment extends Element
 
 	public function beforeRestore(): bool
 	{
-		if ($this->id !== null) {
-			$this->assertAllocationWouldNotOverflow();
-		}
+		try {
+			// The order lock, so the overflow check and the restore see no concurrent change to the order's split
+			$this->acquireOrderLock();
+			if ($this->id !== null) {
+				$this->assertAllocationWouldNotOverflow();
+			}
 
-		return parent::beforeRestore();
+			$restore = parent::beforeRestore();
+			if (! $restore) {
+				$this->releaseOrderLock();
+			}
+
+			return $restore;
+		} catch (Throwable $throwable) {
+			$this->releaseOrderLock();
+			throw $throwable;
+		}
 	}
 
 	public function beforeSave(bool $isNew): bool
@@ -430,6 +444,8 @@ class Shipment extends Element
 	public function beforeDelete(): bool
 	{
 		try {
+			// The order lock first, matching the order-then-delivery lock order elsewhere
+			$this->acquireOrderLock();
 			if ($this->id !== null) {
 				$this->acquireDeliveryWriteLock();
 				$plugin = Plugin::getInstance();
@@ -439,11 +455,13 @@ class Shipment extends Element
 			$delete = parent::beforeDelete();
 			if (! $delete) {
 				$this->releaseDeliveryWriteLock();
+				$this->releaseOrderLock();
 			}
 
 			return $delete;
 		} catch (Throwable $throwable) {
 			$this->releaseDeliveryWriteLock();
+			$this->releaseOrderLock();
 			throw $throwable;
 		}
 	}
@@ -568,13 +586,18 @@ class Shipment extends Element
 			parent::afterDelete();
 		} finally {
 			$this->releaseDeliveryWriteLock();
+			$this->releaseOrderLock();
 		}
 	}
 
 	public function afterRestore(): void
 	{
-		$this->recomputeTrackedOrderAllocation();
-		parent::afterRestore();
+		try {
+			$this->recomputeTrackedOrderAllocation();
+			parent::afterRestore();
+		} finally {
+			$this->releaseOrderLock();
+		}
 	}
 
 	/**
@@ -859,7 +882,9 @@ class Shipment extends Element
 
 	private function assertDeliveryDetailsUnchanged(): void
 	{
-		if (! $this->getDelivery() instanceof Delivery) {
+		// A reported parcel has no booking here to void, and its integration owns the tracking
+		$delivery = $this->getDelivery();
+		if (! $delivery instanceof Delivery || $delivery->getIsReported()) {
 			return;
 		}
 
@@ -917,6 +942,17 @@ class Shipment extends Element
 		}
 
 		$this->_deliveryWriteLock = true;
+	}
+
+	private function acquireOrderLock(): void
+	{
+		$this->_ownsOrderLock = Plugin::getInstance()->shipments->acquireOrderLock((int) $this->orderId);
+	}
+
+	private function releaseOrderLock(): void
+	{
+		Plugin::getInstance()->shipments->releaseOrderLock((int) $this->orderId, $this->_ownsOrderLock);
+		$this->_ownsOrderLock = false;
 	}
 
 	private function releaseDeliveryWriteLock(): void

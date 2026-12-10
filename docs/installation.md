@@ -29,7 +29,7 @@ composer require fostercommerce/shipments
 - **Product types to ignore**: line items of these Commerce product types are skipped (services, downloads, and so on). An order with nothing else on it gets no shipment. Default: empty.
 - **Order statuses to ignore**: orders in these Commerce statuses are marked as not requiring shipping and drop off the Attention page. Any shipments they already have stay in place, unless the same status is also listed under **Order statuses that cancel shipments**. You can't add new shipments to an order while it's in one of these statuses. Adding a status here, or in project config, runs a one-time pass over orders already in that status. Default: empty.
 - **Order statuses that cancel shipments**: an order moving into one of these Commerce statuses cancels every shipment on it that hasn't shipped and has no active carrier delivery. Moving the order back out restores each of those shipments to the status it held before. A shipment canceled any other way stays canceled. Default: empty.
-- **Lock orders in fulfillment**: while a shipment on a completed order has a status listed under **Shipment statuses that lock orders**, the order's line items and total can't change. Neither can that shipment's line items. Status choices: In progress, On hold, Fulfilled and Shipped. Default: on, with all four statuses.
+- **Lock orders in fulfillment**: while a shipment on a completed order has a status listed under **Shipment statuses that lock orders**, the order's line items and total can't change. Neither can that shipment's line items. Status choices: In progress, On hold, Fulfilled and Shipped. Default: on, with Fulfilled and Shipped, so New, In progress and On hold shipments stay editable.
 - **Set shipments to Shipped when a carrier delivery is created**: creating a label or bill of lading sets the shipment to Shipped. Default: on.
 - **Inventory grouping modes** (Grouping source = Craft Commerce inventory state): per-bucket choice between **ship together** (one shipment for the whole bucket) and **one shipment per line item**. Configured separately for in-stock items and backordered items. Default: ship together for both buckets.
 - **Quantity split mode** (Grouping source = Craft Commerce inventory state): how to handle line items that are partly in stock. `split` lets the line item appear in both buckets with partial quantities; `atomic` keeps the whole line item in the backorder bucket if any of it is. Default: `split`.
@@ -55,7 +55,7 @@ Disabling an integration stops outbound pushes and rejects inbound webhooks. Exi
 
 ## Using shipments
 
-On a completed order, a **Shipments** tab shows the shipments (once any exist) and a form for creating new ones from unallocated line items. Each shipment has its own page: a **Shipment** tab with the status, line items, shipping (rates and labels with a delivery provider, or tracking) and notes, and a **History** tab with status changes and integration references.
+On a completed order, a **Shipments** tab shows the shipments (once any exist) and a form for creating new ones from unallocated line items. Each shipment has its own page: a **Shipment** tab with the package (tracking, line items and labels), rates when a delivery provider is enabled, and integration references, and a **History** tab with status changes. The status and notes are in the sidebar.
 
 Shipments soft-delete. Removing a shipment from an order returns its line items to the unallocated pool.
 
@@ -65,10 +65,10 @@ Shipments soft-delete. Removing a shipment from an order returns its line items 
 ./craft shipments/shipments/rebuild <orderId>
 ```
 
-Rebuilds shipments for one order from the rules engine. Use after changing grouping settings.
+Creates shipments for one order from the rules engine. It skips an order that already has shipments.
 
 ```sh
 ./craft shipments/shipments/reindex
 ```
 
-Re-indexes every shipment for search, including its order's shipping address and method. Run it after updating to this version, and after changing a completed order's shipping address, since saving the order leaves its shipments' search keywords unchanged.
+Re-indexes every shipment for search, including its shipping method and its order's shipping address. Run it after changing a completed order's shipping address, since saving the order leaves its shipments' search keywords unchanged.

@@ -2,8 +2,6 @@
 
 Send a notification email every time a shipment changes to a given status. The plugin ships no default emails; you build each one.
 
-Audience: store admins setting up customer and internal notifications.
-
 ## Where to configure
 
 **Shipments -> Settings -> Emails.** Admin-only by default (grant `shipments-manageEmails` to give others access). Someone with that permission and not `shipments-manageSettings` finds it at **Shipments -> Emails**.

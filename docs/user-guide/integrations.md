@@ -1,8 +1,6 @@
 # Integrations
 
-An **integration** is a saved connection to an outside fulfillment system (an ERP, a warehouse platform, a custom REST endpoint). The plugin ships no providers out of the box. Your developers or a separate plugin register provider classes, and you configure them here.
-
-Audience: store admins connecting, mapping, and monitoring integrations.
+An **integration** is a saved connection to an outside fulfillment system (an ERP, a warehouse platform, a custom REST endpoint). The plugin includes no providers. Your developers or a separate plugin register provider classes, and you configure them here.
 
 ## Setting one up
 
@@ -51,7 +49,7 @@ When you click an integration's **Push** button on a shipment, the outbound push
 
 ## The Attention page
 
-**Shipments -> Attention needed** lists completed orders whose enabled shipments don't cover every non-ignored line item. Usually happens when an admin disables a shipment without making a replacement. Click **Fix** to open the order's Shipments tab; the notice at the top tells you which line items need quantity, and the form lets you stage the missing shipment. Filter by order date using the controls at the top.
+**Shipments -> Attention needed** lists completed orders whose shipments don't cover every line item that ships. Click **Fix** to open the order's Shipments tab, then create a shipment for the remaining items or click **Ignore items**.
 
 An inbound webhook code with no matching mapping is skipped: the shipment's status doesn't change, and nothing is recorded. If an integration sends a code you care about, add a mapping for it.
 

@@ -8,6 +8,7 @@ Every provider extends `fostercommerce\shipments\base\Provider` and implements:
 
 - `sendShipment(Shipment, Order): void`: create/update the shipment on the remote system. Call `setIntegrationReference()` with the returned id. Required (abstract).
 - `cancelShipment(Shipment, Order): void`: cancel the shipment on the remote system. Default throws `IntegrationException('Cancel not implemented…')`; override when the remote supports cancellation.
+- `acceptsLineItemChanges(): bool`: return `false` when the remote system can't change a shipment's items after receiving it. Staff then can't change items on a shipment that has a reference for this integration, so `sendShipment()` must set one. Default `true`.
 - `handleGatewayRequest(Request): Response`: handle remote-initiated requests at `/actions/shipments/gateway/handle?integration=<integrationHandle>`. Verify auth, parse the request, mutate local state if needed, and return the response your remote expects.
 
 Settings are plain typed properties on the class. The plugin saves/loads them as JSON on the integration row automatically.
@@ -257,13 +258,15 @@ Your provider now appears in the Provider dropdown on the Integration edit page.
 Every write path, CP edits, webhooks, REST API, ends in the same service:
 
 - `Shipments::applyTransition(Shipment, Status, ?User, ?message, ?sourceIntegration, ?externalCode)`, single canonical status-write. Writes a history row tagged with the source integration and the external code it sent, and fires `EVENT_SHIPMENT_STATUS_CHANGED` inside the transaction. No field is required to reach any status. The `dateShipped` timestamp is derived from history rows on read (`Shipment::getDateShipped()`), not stored as a column.
+- `Deliveries::recordReported(Shipment, Integration, DeliveryResult)` records a parcel your integration shipped outside Shipments, after `applyUpdate` has set its tracking. The shipment page shows it like a booked label. Put `shippedAt`, `parcelWeight` and `parcelWeightUnit` in the result's `metadata`. A second call with the same `externalId` updates that delivery; label files save only on the first call, and only when a document volume is set. Void and Retrieve documents don't apply, canceling the shipment needs no void, and it doesn't fire `Deliveries::EVENT_AFTER_CREATE`.
+- `Shipments::withOrderLock(int $orderId, callable $work)` runs your read and rewrite of an order's shipments under the lock staff edits take. It throws `OrderLockedException` after 10 seconds. Calls inside it that take the same lock reuse it.
 - `Shipments::applyUpdate(Shipment, ShipmentUpdatePayload, ?User $user = null, ?Integration $source = null, ?string $externalCode = null)`, convenience wrapper that writes fulfillment fields (tracking/carrier/etc.) plus an optional status transition in one call. Idempotent; null fields are skipped. Pass `$source` and `$externalCode` so any transition inside this call lands on the history row tagged with your integration and the original code it sent.
 
 Per-shipment mutex serialization is automatic.
 
 ### Permanent vs retryable failures
 
-`IntegrationException` lets Craft's queue retry (network blip, 5xx). `PermanentIntegrationException` marks the job failed without retry (bad config, 4xx, malformed remote payload). `PushShipmentJob` records `lastPushAttemptError` + bumps `pushAttemptCount` in either case.
+`IntegrationException` retries the push, up to five attempts in total (network blip, 5xx). `PermanentIntegrationException` marks the job failed without retry (bad config, 4xx, malformed remote payload). `PushShipmentJob` records `lastPushAttemptError` + bumps `pushAttemptCount` in either case.
 
 ## Triggering pushes
 

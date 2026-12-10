@@ -17,6 +17,7 @@ use fostercommerce\shipments\enums\Status;
 use fostercommerce\shipments\errors\AllocationMismatchException;
 use fostercommerce\shipments\errors\AllocationOverflowException;
 use fostercommerce\shipments\errors\DuplicateShipmentReferenceException;
+use fostercommerce\shipments\errors\OrderLockedException;
 use fostercommerce\shipments\errors\OrderNotCompletedException;
 use fostercommerce\shipments\events\CreateShipmentsEvent;
 use fostercommerce\shipments\events\ShipmentLineItemsChangedEvent;
@@ -34,6 +35,7 @@ use Throwable;
 use yii\base\Component;
 use yii\base\Exception;
 use yii\base\InvalidArgumentException;
+use yii\base\UserException;
 
 /**
  * Shipment lifecycle service.
@@ -67,11 +69,6 @@ class Shipments extends Component
 	 * Seconds to wait when acquiring the per-order staging lock.
 	 */
 	private const STAGING_LOCK_TIMEOUT = 10;
-
-	/**
-	 * Seconds to wait when acquiring the per-order create lock.
-	 */
-	private const CREATE_LOCK_TIMEOUT = 10;
 
 	public function findById(int $shipmentId, bool $includeTrashed = false): ?Shipment
 	{
@@ -182,13 +179,8 @@ class Shipments extends Component
 			return [];
 		}
 
-		// Per-order lock so concurrent completion fires on the same order don't both
-		// pass the existence check and both proceed to create.
-		$mutex = Craft::$app->getMutex();
-		$lockName = 'shipments:order:' . $order->id . ':create';
-		if (! $mutex->acquire($lockName, self::CREATE_LOCK_TIMEOUT)) {
-			throw new Exception("Could not acquire create lock for order {$order->id}.");
-		}
+		// The order lock, so a completion fire, a staging submit or an integration can't both pass their checks and create
+		$ownsOrderLock = $this->acquireOrderLock($order->id);
 
 		try {
 			$existing = $this->findByOrderId($order->id);
@@ -227,22 +219,24 @@ class Shipments extends Component
 
 			return $saved;
 		} finally {
-			$mutex->release($lockName);
+			$this->releaseOrderLock($order->id, $ownsOrderLock);
 		}
 	}
 
 	/**
 	 * Creates shipments from staging-group POST rows.
 	 *
-	 * Submitted totals must exactly match the order's remaining pool.
+	 * Submitted totals may cover part of the order's remaining pool, never more than it. A group with a
+	 * target shipment adds its units to that shipment instead of creating one.
 	 *
 	 * @param list<array<int, int>> $postedAllocations
-	 * @return list<Shipment>
+	 * @param list<?int> $targetShipmentIds the existing shipment each posted group adds to, by the same index
+	 * @return list<Shipment> the shipments created
 	 * @throws AllocationMismatchException
 	 * @throws OrderNotCompletedException
 	 * @throws Throwable
 	 */
-	public function createFromStagingPost(Order $order, array $postedAllocations): array
+	public function createFromStagingPost(Order $order, array $postedAllocations, array $targetShipmentIds = []): array
 	{
 		if ($order->id === null) {
 			return [];
@@ -256,7 +250,8 @@ class Shipments extends Component
 
 		$submittedTotals = [];
 		$sanitizedAllocations = [];
-		foreach ($postedAllocations as $postedAllocation) {
+		$additionsByShipmentId = [];
+		foreach ($postedAllocations as $groupIndex => $postedAllocation) {
 			$cleanGroup = [];
 			foreach ($postedAllocation as $lineItemId => $qty) {
 				$qty = (int) $qty;
@@ -269,19 +264,22 @@ class Shipments extends Component
 				$submittedTotals[$lineItemId] = ($submittedTotals[$lineItemId] ?? 0) + $qty;
 			}
 
-			if ($cleanGroup !== []) {
+			if ($cleanGroup === []) {
+				continue;
+			}
+
+			$targetShipmentId = $targetShipmentIds[$groupIndex] ?? null;
+			if ($targetShipmentId === null) {
 				$sanitizedAllocations[] = $cleanGroup;
+				continue;
+			}
+
+			foreach ($cleanGroup as $lineItemId => $qty) {
+				$additionsByShipmentId[$targetShipmentId][$lineItemId] = ($additionsByShipmentId[$targetShipmentId][$lineItemId] ?? 0) + $qty;
 			}
 		}
 
-		// Per-order lock so concurrent staging submits serialize.
-		$mutex = Craft::$app->getMutex();
-		$lockName = 'shipments:order:' . $order->id . ':staging';
-		if (! $mutex->acquire($lockName, self::STAGING_LOCK_TIMEOUT)) {
-			throw new Exception(Craft::t(Plugin::HANDLE, 'error.shipmentSaveInProgress', [
-				'orderId' => $order->id,
-			]));
-		}
+		$ownsOrderLock = $this->acquireOrderLock($order->id);
 
 		try {
 			$pool = $plugin->shipmentLineItems->remainingPoolFor($order);
@@ -290,7 +288,8 @@ class Shipments extends Component
 			$submittedOutsidePool = false;
 			foreach ($pool as $lineItemId => $requiredQty) {
 				$submittedQty = $submittedTotals[$lineItemId] ?? 0;
-				if ($submittedQty !== $requiredQty) {
+				// Fewer is fine, since staff can ship part of what remains and place the rest later
+				if ($submittedQty > $requiredQty) {
 					$mismatches[$lineItemId] = [
 						'required' => $requiredQty,
 						'submitted' => $submittedQty,
@@ -314,9 +313,13 @@ class Shipments extends Component
 
 			$plugin->getTrackedOrders()->evaluateAndUpsert($order);
 
-			return $this->createFromAllocations($order, $sanitizedAllocations);
+			foreach ($additionsByShipmentId as $shipmentId => $addedQtys) {
+				$this->addToShipment($order, $shipmentId, $addedQtys);
+			}
+
+			return $sanitizedAllocations === [] ? [] : $this->createFromAllocations($order, $sanitizedAllocations);
 		} finally {
-			$mutex->release($lockName);
+			$this->releaseOrderLock((int) $order->id, $ownsOrderLock);
 		}
 	}
 
@@ -357,7 +360,13 @@ class Shipments extends Component
 			return [];
 		}
 
-		$shipments = $this->persistPlans($order, $plans);
+		$ownsOrderLock = $this->acquireOrderLock((int) $order->id);
+		try {
+			$shipments = $this->persistPlans($order, $plans);
+		} finally {
+			$this->releaseOrderLock((int) $order->id, $ownsOrderLock);
+		}
+
 		foreach ($shipments as $shipment) {
 			$this->queueAutoPushes($shipment, true);
 		}
@@ -431,16 +440,11 @@ class Shipments extends Component
 		// create both move the same order's pool, so a per-shipment lock would let them pass
 		// their overflow checks concurrently and over-allocate the order.
 		$mutex = Craft::$app->getMutex();
-		$lockName = 'shipments:order:' . $order->id . ':staging';
-		if (! $mutex->acquire($lockName, self::STAGING_LOCK_TIMEOUT)) {
-			throw new Exception(Craft::t(Plugin::HANDLE, 'error.shipmentUpdateInProgress', [
-				'shipmentId' => $shipmentId,
-			]));
-		}
+		$ownsOrderLock = $this->acquireOrderLock($order->id);
 
 		$deliveryLock = 'shipments:delivery:' . $shipmentId;
 		if (! $mutex->acquire($deliveryLock, self::STAGING_LOCK_TIMEOUT)) {
-			$mutex->release($lockName);
+			$this->releaseOrderLock($order->id, $ownsOrderLock);
 			throw new Exception(Craft::t('shipments', 'delivery.errors.carrierDeliveryOperationIsInProgressForThis'));
 		}
 
@@ -526,7 +530,7 @@ class Shipments extends Component
 			}
 		} finally {
 			$mutex->release($deliveryLock);
-			$mutex->release($lockName);
+			$this->releaseOrderLock((int) $order->id, $ownsOrderLock);
 		}
 
 		$updated = $this->findById($shipmentId, includeTrashed: true);
@@ -815,6 +819,114 @@ class Shipments extends Component
 		}
 
 		return Craft::$app->getElements()->deleteElement($shipment);
+	}
+
+	/**
+	 * Runs the work under the order's lock, which serializes changes to how its items split across shipments.
+	 *
+	 * An integration that reads and then rewrites an order's split runs both under it, so a staff edit can't save between them.
+	 *
+	 * @template TResult
+	 * @param callable(): TResult $work
+	 * @return TResult
+	 * @throws OrderLockedException
+	 */
+	public function withOrderLock(int $orderId, callable $work): mixed
+	{
+		$ownsOrderLock = $this->acquireOrderLock($orderId);
+		try {
+			return $work();
+		} finally {
+			$this->releaseOrderLock($orderId, $ownsOrderLock);
+		}
+	}
+
+	/**
+	 * @return bool whether this call took the lock, so only that call releases it
+	 * @throws OrderLockedException
+	 */
+	public function acquireOrderLock(int $orderId): bool
+	{
+		$mutex = Craft::$app->getMutex();
+		$lockName = 'shipments:order:' . $orderId . ':staging';
+
+		// This request already has the lock when an integration's reconcile calls the methods that take it
+		if ($mutex->isAcquired($lockName)) {
+			return false;
+		}
+
+		if (! $mutex->acquire($lockName, self::STAGING_LOCK_TIMEOUT)) {
+			throw new OrderLockedException($orderId);
+		}
+
+		return true;
+	}
+
+	public function releaseOrderLock(int $orderId, bool $ownsOrderLock): void
+	{
+		if ($ownsOrderLock) {
+			Craft::$app->getMutex()->release('shipments:order:' . $orderId . ':staging');
+		}
+	}
+
+	/**
+	 * Why staff can't change the shipment's line items, or null when they can.
+	 */
+	public function lineItemsLockReason(Shipment $shipment): ?string
+	{
+		$plugin = Plugin::getInstance();
+
+		// Staff may have picked, packed or shipped this shipment's units
+		if ($plugin->getSettings()->isLockingStatus($shipment->getStatus())) {
+			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedInFulfillment', [
+				'status' => $shipment->getStatusEnum()->label(),
+			]);
+		}
+
+		foreach ($plugin->integrationReferences->getReferencesForShipmentId((int) $shipment->id) as $integrationReference) {
+			$integration = $integrationReference->getSource();
+			if ($integration instanceof Integration && $integration->getProvider()?->acceptsLineItemChanges() === false) {
+				return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedAtIntegration', [
+					'integration' => $integration->name,
+				]);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Adds units to one of the order's shipments, re-checked here since the page that chose it may be out of date.
+	 *
+	 * @param array<int, int> $addedQtys
+	 */
+	private function addToShipment(Order $order, int $shipmentId, array $addedQtys): void
+	{
+		$shipment = $this->findById($shipmentId);
+		if (! $shipment instanceof Shipment || $shipment->orderId !== $order->id) {
+			throw new UserException(Craft::t(Plugin::HANDLE, 'error.shipmentAllocationStale'));
+		}
+
+		// Allocation skips cancelled shipments, and a carrier label locks the package's contents
+		if ($shipment->getStatusEnum() === Status::Cancelled || Plugin::getInstance()->deliveries->getLatestForShipment((int) $shipment->id) instanceof Delivery) {
+			throw new UserException(Craft::t(Plugin::HANDLE, 'error.shipmentAllocationStale'));
+		}
+
+		$lineItemsLockReason = $this->lineItemsLockReason($shipment);
+		if ($lineItemsLockReason !== null) {
+			throw new UserException($lineItemsLockReason);
+		}
+
+		$lineItemQtys = [];
+		foreach ($shipment->getLineItems() as $shipmentLineItem) {
+			$lineItemQtys[(int) $shipmentLineItem->lineItemId] = (int) $shipmentLineItem->qty;
+		}
+
+		foreach ($addedQtys as $lineItemId => $qty) {
+			$lineItemQtys[$lineItemId] = ($lineItemQtys[$lineItemId] ?? 0) + $qty;
+		}
+
+		$this->saveLineItems($shipment, $lineItemQtys, Craft::$app->getUser()->getIdentity());
 	}
 
 	/**

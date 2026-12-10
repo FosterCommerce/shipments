@@ -59,6 +59,7 @@ class ShipmentsCpAsset extends AssetBundle
 				'orderTab.staging.leftToPlace',
 				'orderTab.staging.overPlaced',
 				'orderTab.staging.createCount',
+				'orderTab.staging.saveCount',
 				'orderTab.requiresShippingOffConfirm',
 			]);
 		}

@@ -13,6 +13,7 @@
 	@var trackedShippable string                                         'yes' / 'no' / 'unknown' cached shippability verdict
 	@var isOrderStatusIgnored bool                                       true when order's current status is in the plugin's ignore list
 	@var isTracked bool                                                  true when the order has a row in shipments_tracked_orders (versus never-touched)
+	@var ignoredLineItems array<int, array{qty: int, user: \craft\elements\User|null, date: \DateTime|false}>  lineItemId to what staff told Shipments to ignore
 #}
 
 {% import "_includes/forms" as forms %}
@@ -33,6 +34,7 @@
 {% set switchIsLocked = isOrderStatusIgnored or nothingToShip %}
 {% set isUnderAllocated = order.isCompleted and unallocated|length > 0 %}
 {% set showSwitchOffNotice = isTracked and not isOrderStatusIgnored %}
+{% set ignoredCount = ignoredLineItems|reduce((total, ignoredLineItem) => total + ignoredLineItem.qty, 0) %}
 
 {% set lockedInstructions = isOrderStatusIgnored ? 'orderTab.statusIgnoredSwitchLocked' : 'orderTab.nothingToShipSwitchLocked' %}
 
@@ -80,7 +82,10 @@
 			<div class="shipments-card-header">
 				<span class="shipments-card-label"><span data-icon="alert" aria-hidden="true"></span> {{ 'orderTab.notFullyAllocated'|t('shipments', { count: waitingCount }) }}</span>
 				{% if order.isCompleted %}
-					<button type="button" class="btn small" id="shipments-open-create">{{ 'orderTab.createShipments'|t('shipments') }}</button>
+					<div class="flex">
+						<button type="button" class="btn small" data-shipments-tracked-action="shipments/tracked-orders/ignore-line-items" data-order-id="{{ order.id }}" data-confirm="{{ 'orderTab.ignored.confirm'|t('shipments', { count: waitingCount }) }}">{{ 'orderTab.ignored.ignore'|t('shipments', { count: waitingCount }) }}</button>
+						<button type="button" class="btn small" id="shipments-open-create">{{ 'orderTab.createShipments'|t('shipments') }}</button>
+					</div>
 				{% else %}
 					<span class="smalltext">{{ 'error.shipmentsCompletedOnlyOnce'|t('shipments') }}</span>
 				{% endif %}
@@ -103,7 +108,7 @@
 		<div class="shipments-saved">
 		<h2 class="shipments-section-heading">
 			{{ 'nav.shipments'|t('shipments') }} ({{ shipments|length }})
-			{% if order.isCompleted and not unallocated|length %}<span class="smalltext light shipments-all-placed">{{ 'orderTab.allAllocated'|t('shipments') }}</span>{% endif %}
+			{% if order.isCompleted and not unallocated|length and not ignoredCount %}<span class="smalltext light shipments-all-placed">{{ 'orderTab.allAllocated'|t('shipments') }}</span>{% endif %}
 		</h2>
 
 		{% set orderLineItemsById = {} %}
@@ -172,6 +177,30 @@
 		</div>
 	{% endif %}
 
+	{# Items staff told Shipments to ignore #}
+	{% if ignoredCount > 0 %}
+		<div class="shipments-card shipments-ignored">
+			<div class="shipments-card-header">
+				<span>{{ 'orderTab.ignored.notice'|t('shipments', { count: ignoredCount }) }}</span>
+				<button type="button" class="btn small" data-shipments-tracked-action="shipments/tracked-orders/stop-ignoring-line-items" data-order-id="{{ order.id }}">{{ 'orderTab.ignored.stopIgnoring'|t('shipments') }}</button>
+			</div>
+			<table class="data fullwidth shipments-card-line-items">
+				<tbody>
+					{% for lineItem in order.getLineItems()|filter(lineItem => (ignoredLineItems[lineItem.id].qty ?? 0) > 0) %}
+						{% set ignoredLineItem = ignoredLineItems[lineItem.id] %}
+						<tr>
+							<td>{% include 'shipments/_includes/line-item-cell' with { lineItem: lineItem } only %}</td>
+							<td class="thin nowrap">
+								× {{ ignoredLineItem.qty }}
+								<span class="info">{{ 'orderTab.ignored.ignoredBy'|t('shipments', { name: ignoredLineItem.user.friendlyName ?? 'shipmentEdit.statusHistory.sourceSystem'|t('shipments'), date: ignoredLineItem.date ? ignoredLineItem.date|date('short') : '' }) }}</span>
+							</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	{% endif %}
+
 	{# Restore trashed shipments #}
 	{% if trashedShipmentsCount > 0 and switchIsOn %}
 		<div class="shipments-bar shipments-restore-pane shipments-show-when-on" data-shipments-restore-pane data-order-id="{{ order.id }}">
@@ -194,6 +223,20 @@
 					{% for stagingGroup in stagingGroups %}
 						{% set groupIndex = loop.index0 %}
 						<div class="shipments-card shipments-card-new shipments-staging-group" data-group-index="{{ groupIndex }}">
+							{% if addableShipments|length %}
+								<div class="shipments-card-header shipments-staging-target">
+									<label for="shipments-staging-target-{{ groupIndex }}">{{ 'orderTab.staging.target'|t('shipments') }}</label>
+									{# Unnamed, so the order page's form ignores the modal's inputs #}
+									<div class="select small">
+										<select id="shipments-staging-target-{{ groupIndex }}" class="shipments-staging-target-select">
+											<option value="">{{ 'orderTab.staging.newShipment'|t('shipments') }}</option>
+											{% for addableShipment in addableShipments %}
+												<option value="{{ addableShipment.id }}">{{ addableShipment.reference }} · {{ addableShipment.statusEnum.label() }}</option>
+											{% endfor %}
+										</select>
+									</div>
+								</div>
+							{% endif %}
 							{# Only a split needs a header, to remove one of the shipments #}
 							<div class="shipments-card-header shipments-staging-group-header{% if stagingGroups|length < 2 %} hidden{% endif %}">
 								<button type="button" class="btn small shipments-remove-group">{{ 'orderTab.staging.removeGroup'|t('shipments') }}</button>

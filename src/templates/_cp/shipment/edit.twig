@@ -173,7 +173,7 @@
 	{% set measurementSettings = craft.commerce.settings %}
 	{% set orderLineItemsById = order.getLineItems()|index('id') %}
 
-	{# Shipment tab: the package, then how to get it a carrier label #}
+	{# Shipment tab: the package, how to get it a carrier label, and its records in other systems #}
 	<div id="shipment-details">
 		{% include 'shipments/_cp/shipment/_package' with deliveryContext %}
 
@@ -182,11 +182,54 @@
 				{% include 'shipments/_cp/shipment/_delivery' with deliveryContext %}
 			</div>
 		{% endif %}
+
+		{% if integrations|length %}
+			{# Rows keyed by reference ID, so a saved row keeps its record; `index` keeps integer keys that `merge` renumbers #}
+			{% set referenceRows = shipment.integrationReferences|index('id')|map(reference => { integrationId: reference.integrationId, externalId: reference.externalId, url: reference.url }) %}
+			{{ forms.editableTableField({
+				label: 'shipmentEdit.references.heading'|t('shipments'),
+				instructions: 'shipmentEdit.references.intro'|t('shipments'),
+				id: 'integrationReferences',
+				name: 'integrationReferences',
+				cols: {
+					integrationId: {
+						type: 'select',
+						heading: 'settings.integrations.integration'|t('shipments'),
+						options: integrations|map(source => { label: source.name, value: source.id })|values,
+						thin: true,
+					},
+					externalId: {
+						type: 'singleline',
+						heading: 'shipmentEdit.references.referenceId'|t('shipments'),
+						code: true,
+					},
+					url: {
+						type: 'singleline',
+						heading: 'shipmentEdit.references.urlOverride'|t('shipments'),
+						placeholder: 'shipmentEdit.references.urlPlaceholder'|t('shipments'),
+						code: true,
+					},
+				},
+				rows: referenceRows,
+				allowAdd: true,
+				allowDelete: true,
+				allowReorder: false,
+				addRowLabel: 'shipmentEdit.references.add'|t('shipments'),
+			}) }}
+		{% else %}
+			{% set noIntegrationsHtml %}
+				<p class="light">
+					{{ 'integrations.emptyState.noneConfigured'|t('shipments') }}
+					<a href="{{ url('shipments/settings/integrations') }}">{{ 'integrations.emptyState.configureOne'|t('shipments') }}</a>.
+				</p>
+			{% endset %}
+			{{ forms.field({ label: 'shipmentEdit.references.heading'|t('shipments') }, noIntegrationsHtml) }}
+		{% endif %}
 	</div>
 
-	{# History tab: what changed, and the shipment's references in other systems #}
+	{# History tab: status changes #}
 	<div id="history" class="hidden">
-		<h2>{{ 'shipmentEdit.statusHistory.heading'|t('shipments') }}</h2>
+		{% set statusHistoryHtml %}
 		{% if statusHistory|length %}
 			<table class="data fullwidth" id="shipments-history-table">
 				<thead>
@@ -249,77 +292,8 @@
 		{% else %}
 			<p class="light">{{ 'shipmentEdit.statusHistory.none'|t('shipments') }}</p>
 		{% endif %}
-
-		<hr>
-		<h2>{{ 'shipmentEdit.references.heading'|t('shipments') }}</h2>
-		{% if integrations|length %}
-			<p class="shipments-instructions">{{ 'shipmentEdit.references.intro'|t('shipments') }}</p>
-
-			{% set sourceOptions = [] %}
-			{% for source in integrations %}
-				{% set sourceOptions = sourceOptions|merge([{ label: source.name, value: source.id }]) %}
-			{% endfor %}
-
-			<div id="shipments-integration-references">
-				{% for reference in shipment.integrationReferences %}
-					<div class="shipments-integration-reference">
-						<input type="hidden" name="integrationReferences[{{ loop.index0 }}][id]" value="{{ reference.id }}">
-						{{ forms.selectField({
-							label: 'settings.integrations.integration'|t('shipments'),
-							name: 'integrationReferences[' ~ loop.index0 ~ '][integrationId]',
-							value: reference.integrationId,
-							options: sourceOptions,
-						}) }}
-						{{ forms.textField({
-							label: 'shipmentEdit.references.referenceId'|t('shipments'),
-							name: 'integrationReferences[' ~ loop.index0 ~ '][externalId]',
-							class: 'ltr',
-							value: reference.externalId,
-						}) }}
-						{{ forms.textField({
-							label: 'shipmentEdit.references.urlOverride'|t('shipments'),
-							instructions: 'shipmentEdit.references.urlOverrideHelp'|t('shipments'),
-							name: 'integrationReferences[' ~ loop.index0 ~ '][url]',
-							class: 'ltr',
-							value: reference.url,
-						}) }}
-						<button type="button" class="btn shipments-remove-reference">{{ 'shipmentEdit.references.remove'|t('shipments') }}</button>
-					</div>
-				{% endfor %}
-			</div>
-
-			<div class="shipments-buttons-row">
-				<button type="button" class="btn add icon" id="shipments-add-reference">{{ 'shipmentEdit.references.add'|t('shipments') }}</button>
-			</div>
-
-			<template id="shipments-reference-template">
-				<div class="shipments-integration-reference">
-					<input type="hidden" name="integrationReferences[__INDEX__][id]" value="">
-					{{ forms.selectField({
-						label: 'settings.integrations.integration'|t('shipments'),
-						name: 'integrationReferences[__INDEX__][integrationId]',
-						options: sourceOptions,
-					}) }}
-					{{ forms.textField({
-						label: 'shipmentEdit.references.referenceId'|t('shipments'),
-						name: 'integrationReferences[__INDEX__][externalId]',
-						class: 'ltr',
-					}) }}
-					{{ forms.textField({
-						label: 'shipmentEdit.references.urlOverride'|t('shipments'),
-						instructions: 'shipmentEdit.references.urlOverrideHelp'|t('shipments'),
-						name: 'integrationReferences[__INDEX__][url]',
-						class: 'ltr',
-					}) }}
-					<button type="button" class="btn shipments-remove-reference">{{ 'shipmentEdit.references.remove'|t('shipments') }}</button>
-				</div>
-			</template>
-		{% else %}
-			<p class="light">
-				{{ 'integrations.emptyState.noneConfigured'|t('shipments') }}
-				<a href="{{ url('shipments/settings/integrations') }}">{{ 'integrations.emptyState.configureOne'|t('shipments') }}</a>.
-			</p>
-		{% endif %}
+		{% endset %}
+		{{ forms.field({ label: 'shipmentEdit.statusHistory.heading'|t('shipments') }, statusHistoryHtml) }}
 	</div>
 
 	{# Custom field tabs #}

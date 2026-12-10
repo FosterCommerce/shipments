@@ -209,6 +209,7 @@ class Install extends Migration
 			'shippable' => $this->string(16)->notNull()->defaultValue('unknown'),
 			'state' => $this->string(16)->notNull()->defaultValue('active'),
 			'underAllocated' => $this->string(16)->notNull()->defaultValue('no'),
+			'ignoredLineItems' => $this->json(),
 			'evaluatedAt' => $this->dateTime(),
 			'orderStatusAdvancedAt' => $this->dateTime(),
 			'trackedAt' => $this->dateTime()->notNull(),

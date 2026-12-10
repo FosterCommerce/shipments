@@ -36,6 +36,14 @@ class Settings extends Model
 		Status::Shipped->value,
 	];
 
+	/**
+	 * Locks once units are packed, so staff can still change a shipment while it's being worked.
+	 */
+	public const DEFAULT_ORDER_LOCKING_STATUSES = [
+		Status::Fulfilled->value,
+		Status::Shipped->value,
+	];
+
 	public bool $autoCreateOnComplete = false;
 
 	public string $deliveryDocumentVolumeUid = '';
@@ -127,7 +135,7 @@ class Settings extends Model
 	 *
 	 * @var list<string>
 	 */
-	public array $shipmentStatusesToLockOrders = self::ORDER_LOCKING_STATUSES;
+	public array $shipmentStatusesToLockOrders = self::DEFAULT_ORDER_LOCKING_STATUSES;
 
 	public function isLockingStatus(?string $status): bool
 	{

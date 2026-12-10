@@ -12,7 +12,7 @@ For the full handle list, see the [permissions reference](../reference/permissio
 
 ### Editing
 
-**Edit shipments**, create shipments from the order-tab staging form, and edit tracking, carrier, service, and notes on existing ones. Also covers creating shipments through the `rebuild` console command and the REST API update endpoint.
+**Edit shipments**, create shipments from the order-tab staging form or add units to existing ones, ignore items, and edit tracking, carrier, service, and notes on existing ones. Also covers creating shipments through the `rebuild` console command and the REST API update endpoint.
 
 ### Transitioning
 

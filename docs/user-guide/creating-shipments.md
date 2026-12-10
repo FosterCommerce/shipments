@@ -1,6 +1,6 @@
 # Creating shipments
 
-How shipments come into existence. Audience: store admins and CS leads running day-to-day fulfillment.
+How shipments come into existence.
 
 ## Three ways
 
@@ -50,22 +50,29 @@ Open any completed order's **🚚 Shipments** tab. If the order has line items t
 - One new shipment holds every remaining unit, or the split the rules engine suggested.
 - Each line item has a quantity input, with how many remain beside it ("of 3").
 - **Split into another shipment** adds another shipment; **Remove** takes one away.
+- When the order has a shipment that can still change (not canceled, locked, or carrying a carrier label), each group has a **Shipment** menu. Pick **New shipment**, or an existing shipment to add the units to it. The button then reads **Save N shipments**.
 
 Each line item shows its SKU and options under its description, here and on the shipment's page, so line items that share a description can be told apart. Options whose names start with `_` are hidden.
 
-Totals across the new shipments must match what remains exactly. Until they do, the form says how many items are left to place or how many are over, and the create button stays disabled. The button names how many shipments it creates.
+The new shipments can take all of what remains or part of it. The form says how many items are left to allocate, and those stay in the yellow box for later. Placing more than remains shows how many are over, in red, and keeps the create button disabled. The button names how many shipments it creates.
 
-### Concurrency
+### Ignoring items
 
-Two admins staging the same order at the same time queue up behind a lock. The second save reads the pool *after* the first one commits, so it can't double-allocate. The second admin's save fails with an error. Reload the page and the first admin's shipments are already there.
+When some of an order's items went out without Shipments, click **Ignore items** in the yellow box. Shipments counts them as allocated outside a shipment, so the tab and the Attention page stop flagging the order. The ignored items stay listed on the tab, each with who ignored it and when, and **Stop ignoring** puts them back.
 
-### Reference collisions
+**Ignore items** covers only the quantities uncovered at that moment. Items added to the order later still need a shipment.
 
-References look like `{orderReference}-sNNN`. Two admins creating shipments on the same order at the same moment can race; the plugin retries up to three times. You'll see the created shipment normally on success. If the three retries all lose (very rare), you get a duplicate-reference error; click Save again.
+## Changing a shipment's items
+
+On the shipment's page, change a line item's quantity and click **Save line items**. A quantity can rise by as many units as the order has left to allocate. Quantities are read-only while the shipment has a locking status, a carrier label or a parcel an integration reported, or after an integration that can't take item changes receives it. To change items then, cancel the shipment and create a new one.
+
+## Concurrency
+
+Only one change to an order's shipments runs at a time. A second save waits for the first, then checks quantities against what remains. If the two together place more than the order has, the second save fails. If the first save is still running after 10 seconds, the second fails with “Order {reference} is being changed by another update. Try again in a moment.”
 
 ## Console
 
-One command ships out of the box:
+One console command creates shipments:
 
 ```sh
 ./craft shipments/shipments/rebuild 1234

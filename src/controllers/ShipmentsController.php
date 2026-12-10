@@ -21,6 +21,7 @@ use fostercommerce\shipments\elements\Shipment;
 use fostercommerce\shipments\enums\Status;
 use fostercommerce\shipments\errors\AllocationMismatchException;
 use fostercommerce\shipments\errors\AllocationOverflowException;
+use fostercommerce\shipments\errors\OrderLockedException;
 use fostercommerce\shipments\errors\OrderNotCompletedException;
 use fostercommerce\shipments\models\Delivery;
 use fostercommerce\shipments\models\Email;
@@ -90,7 +91,7 @@ class ShipmentsController extends Controller
 			'statusHistory' => $statusHistory,
 			'deliveryContext' => $this->deliveryVariables($shipment, $plugin),
 			'unallocatedPool' => $plugin->shipmentLineItems->remainingPoolFor($order),
-			'lineItemsLocked' => $plugin->getSettings()->isLockingStatus($shipment->getStatus()),
+			'lineItemsLockReason' => $plugin->shipments->lineItemsLockReason($shipment),
 			'isSplitOrder' => $plugin->shipments->countActiveForOrder((int) $order->id) > 1,
 			'deliveryAddress' => $this->addressWithFullName($order->getShippingAddress() ?? $order->getEstimatedShippingAddress()),
 			'title' => Craft::t(Plugin::HANDLE, 'shipmentEdit.titleWithReference', [
@@ -294,7 +295,11 @@ class ShipmentsController extends Controller
 			throw new BadRequestHttpException(Craft::t(Plugin::HANDLE, 'error.invalidShipmentId'));
 		}
 
-		$deleted = $plugin->shipments->softDeleteById((int) $idInput);
+		try {
+			$deleted = $plugin->shipments->softDeleteById((int) $idInput);
+		} catch (OrderLockedException $orderLockedException) {
+			return $this->asFailure($orderLockedException->getMessage());
+		}
 
 		if ($this->request->getAcceptsJson()) {
 			if (! $deleted) {
@@ -442,14 +447,14 @@ class ShipmentsController extends Controller
 		}
 
 		$postedGroups = $this->request->getBodyParam('groups', []);
-		$sanitizedGroups = $this->sanitizeStagingGroups(is_array($postedGroups) ? $postedGroups : []);
+		[$sanitizedGroups, $targetShipmentIds] = $this->sanitizeStagingGroups(is_array($postedGroups) ? $postedGroups : []);
 
 		if ($sanitizedGroups === []) {
 			return $this->asFailure(Craft::t(Plugin::HANDLE, 'error.allocateAtLeastOneLineItem'));
 		}
 
 		try {
-			$createdShipments = $plugin->shipments->createFromStagingPost($order, $sanitizedGroups);
+			$createdShipments = $plugin->shipments->createFromStagingPost($order, $sanitizedGroups, $targetShipmentIds);
 		} catch (OrderNotCompletedException) {
 			return $this->asFailure(Craft::t(Plugin::HANDLE, 'error.shipmentsCompletedOnly'));
 		} catch (AllocationMismatchException $allocationMismatchException) {
@@ -459,18 +464,20 @@ class ShipmentsController extends Controller
 			);
 			$errorMessage = $allocationMismatchException->submittedOutsidePool
 				? Craft::t(Plugin::HANDLE, 'error.shipmentAllocationStale')
-				: Craft::t(Plugin::HANDLE, 'error.shipmentAllocationsExact');
+				: Craft::t(Plugin::HANDLE, 'error.shipmentAllocationsOver');
 			return $this->asFailure($errorMessage);
 		} catch (Throwable $throwable) {
 			return $this->asFailure($throwable->getMessage());
 		}
 
 		$createdCount = count($createdShipments);
-		$message = $createdCount === 1
+		$message = $createdCount === 0
+			? Craft::t(Plugin::HANDLE, 'orderTab.staging.saved')
+			: ($createdCount === 1
 			? Craft::t(Plugin::HANDLE, 'shipmentEdit.created')
 			: Craft::t(Plugin::HANDLE, 'shipmentEdit.shipmentsCreatedCount', [
 				'count' => $createdCount,
-			]);
+			]));
 		return $this->asSuccess($message);
 	}
 
@@ -576,6 +583,7 @@ class ShipmentsController extends Controller
 			'integrations' => $selectedQuote instanceof ShippingQuote ? $plugin->deliveries->getAvailableIntegrations($selectedQuote) : [],
 			'deliveries' => $deliveries,
 			'activeDelivery' => $activeDelivery,
+			'reportedDeliveries' => array_values(array_filter($deliveries, static fn (Delivery $delivery): bool => $delivery->getIsActive() && $delivery->getIsReported())),
 		];
 	}
 
@@ -583,15 +591,18 @@ class ShipmentsController extends Controller
 	 * Structural narrowing of the raw `groups[...]` POST. Policy lives in the service.
 	 *
 	 * @param array<mixed, mixed> $postedGroups
-	 * @return list<array<int, int>>
+	 * @return array{list<array<int, int>>, list<?int>} each group's line item quantities, then the existing shipment each one adds to, if any
 	 */
 	private function sanitizeStagingGroups(array $postedGroups): array
 	{
 		$sanitized = [];
+		$targetShipmentIds = [];
 		foreach ($postedGroups as $postedGroup) {
 			if (! is_array($postedGroup)) {
 				continue;
 			}
+
+			$targetShipmentId = is_numeric($postedGroup['shipmentId'] ?? null) ? (int) $postedGroup['shipmentId'] : null;
 
 			$cleanGroup = [];
 			foreach ($postedGroup as $lineItemId => $qty) {
@@ -614,10 +625,11 @@ class ShipmentsController extends Controller
 
 			if ($cleanGroup !== []) {
 				$sanitized[] = $cleanGroup;
+				$targetShipmentIds[] = $targetShipmentId;
 			}
 		}
 
-		return $sanitized;
+		return [$sanitized, $targetShipmentIds];
 	}
 
 	/**
@@ -630,11 +642,9 @@ class ShipmentsController extends Controller
 			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.trashedReadOnly');
 		}
 
-		// Staff may have picked, packed or shipped this shipment's units
-		if ($plugin->getSettings()->isLockingStatus($shipment->getStatus())) {
-			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedInFulfillment', [
-				'status' => $shipment->getStatusEnum()->label(),
-			]);
+		$lineItemsLockReason = $plugin->shipments->lineItemsLockReason($shipment);
+		if ($lineItemsLockReason !== null) {
+			return $lineItemsLockReason;
 		}
 
 		if ($lineItemQtys === []) {
@@ -715,7 +725,8 @@ class ShipmentsController extends Controller
 		}
 
 		$rows = [];
-		foreach ($rawRows as $rawRow) {
+		// Craft's editable table keys a saved row by its reference ID and a new row by a non-numeric key
+		foreach ($rawRows as $rowKey => $rawRow) {
 			if (! is_array($rawRow)) {
 				continue;
 			}
@@ -740,7 +751,7 @@ class ShipmentsController extends Controller
 				continue;
 			}
 
-			$idRaw = $rawRow['id'] ?? null;
+			$idRaw = $rowKey;
 			$urlRaw = $rawRow['url'] ?? null;
 			$url = is_scalar($urlRaw) && trim((string) $urlRaw) !== '' ? trim((string) $urlRaw) : null;
 
