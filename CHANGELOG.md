@@ -56,6 +56,7 @@
 - `orderStatusesToIgnore` plugin setting (UI: **Order statuses to ignore**). Orders whose Commerce status is in this list are auto-untracked on status change. Existing shipments are left intact. Adding a handle to the setting runs a one-time retroactive sweep of orders currently in that status.
 
 ### Changed
+- The order's Shipments tab lists canceled shipments in a collapsed group under the others, and counts only the rest.
 - The order's Shipments tab is more compact. Each shipment's reference links to it, and its line items show the SKU and options on one line.
 - An order's shipments show faded while “Order requires shipping” is off.
 - The shipment page has two tabs. **Shipment** shows the shipment as one package, then its rates and integration references; **History** shows status changes. The Delivery, Line items, Integration references and Status history tabs are gone.

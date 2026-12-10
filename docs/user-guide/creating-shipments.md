@@ -80,6 +80,10 @@ One console command creates shipments:
 
 Runs the rules engine for one order. Same safe-to-run-twice rule: does nothing if shipments already exist.
 
+## Canceled shipments
+
+A canceled shipment no longer covers its items. The order's Shipments tab lists canceled shipments in a collapsed group under the others, and the yellow box shows their items as not on a shipment while the order is open.
+
 ## Order requires shipping
 
 At the top of the order's Shipments tab there's a **Order requires shipping** lightswitch. It answers one question: does this order have anything to ship?
