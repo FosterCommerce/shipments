@@ -121,7 +121,7 @@ class Plugin extends \craft\base\Plugin
 
 	public bool $hasCpSection = true;
 
-	public string $schemaVersion = '1.2.0';
+	public string $schemaVersion = '1.3.0';
 
 	public static function getInstance(): static
 	{
@@ -393,6 +393,12 @@ class Plugin extends \craft\base\Plugin
 			$navItem['subnav']['settings'] = [
 				'label' => Craft::t(self::HANDLE, 'nav.settings'),
 				'url' => 'shipments/settings/general',
+			];
+		} elseif ($userService->checkPermission(self::PERMISSION_MANAGE_EMAILS)) {
+			// Emails are their own item for someone who can edit them but not the other settings
+			$navItem['subnav']['emails'] = [
+				'label' => Craft::t(self::HANDLE, 'nav.emails'),
+				'url' => 'shipments/settings/emails',
 			];
 		}
 
@@ -750,9 +756,6 @@ class Plugin extends \craft\base\Plugin
 	private function registerProjectConfigHandlers(): void
 	{
 		Craft::$app->getProjectConfig()
-			->onAdd(Emails::CONFIG_EMAILS_KEY . '.{uid}', $this->emails->handleChangedEmail(...))
-			->onUpdate(Emails::CONFIG_EMAILS_KEY . '.{uid}', $this->emails->handleChangedEmail(...))
-			->onRemove(Emails::CONFIG_EMAILS_KEY . '.{uid}', $this->emails->handleDeletedEmail(...))
 			->onAdd(Integrations::CONFIG_INTEGRATIONS_KEY . '.{uid}', $this->integrations->handleChangedIntegration(...))
 			->onUpdate(Integrations::CONFIG_INTEGRATIONS_KEY . '.{uid}', $this->integrations->handleChangedIntegration(...))
 			->onRemove(Integrations::CONFIG_INTEGRATIONS_KEY . '.{uid}', $this->integrations->handleDeletedIntegration(...))
@@ -771,15 +774,6 @@ class Plugin extends \craft\base\Plugin
 
 	private function onRebuildProjectConfig(RebuildConfigEvent $event): void
 	{
-		$emailsConfig = [];
-		foreach ($this->emails->getAllEmails() as $allEmail) {
-			if ($allEmail->uid === null) {
-				continue;
-			}
-
-			$emailsConfig[$allEmail->uid] = $allEmail->getConfig();
-		}
-
 		$integrationsConfig = [];
 		foreach ($this->integrations->getAllIntegrations() as $allIntegration) {
 			if ($allIntegration->uid === null) {
@@ -789,7 +783,6 @@ class Plugin extends \craft\base\Plugin
 			$integrationsConfig[$allIntegration->uid] = $allIntegration->getConfig();
 		}
 
-		$event->config['shipments']['emails'] = $emailsConfig;
 		$event->config['shipments']['integrations'] = $integrationsConfig;
 
 		$layout = $this->shipmentFieldLayouts->getFieldLayout();

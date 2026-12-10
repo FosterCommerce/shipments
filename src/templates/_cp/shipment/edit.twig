@@ -13,6 +13,7 @@
 	{% if orderLineItem.sku %}
 		<br><code class="light">{{ orderLineItem.sku }}</code>
 	{% endif %}
+	{% include 'shipments/_includes/line-item-options' with { lineItem: orderLineItem } only %}
 {% endmacro %}
 
 {% set fullPageForm = true %}

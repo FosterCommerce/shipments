@@ -91,6 +91,7 @@
 						{% if row.lineItem.sku %}
 							<code class="light">{{ row.lineItem.sku }}</code>
 						{% endif %}
+						{% include 'shipments/_includes/line-item-options' with { lineItem: row.lineItem } only %}
 					</li>
 				{% endfor %}
 			</ul>
@@ -147,6 +148,7 @@
 											{% if matchedLineItem.sku and matchedLineItem.description %}
 												<br><code class="light">{{ matchedLineItem.sku }}</code>
 											{% endif %}
+											{% include 'shipments/_includes/line-item-options' with { lineItem: matchedLineItem } only %}
 											{% if lineItemStatus %}
 												<div class="shipments-line-item-status">{{ lineItemStatus.labelHtml|raw }}</div>
 											{% endif %}
@@ -265,6 +267,7 @@
 											{% if row.lineItem.sku and row.lineItem.description %}
 												<br><code class="light">{{ row.lineItem.sku }}</code>
 											{% endif %}
+											{% include 'shipments/_includes/line-item-options' with { lineItem: row.lineItem } only %}
 											{% if rowLineItemStatus %}
 												<div class="shipments-line-item-status">{{ rowLineItemStatus.labelHtml|raw }}</div>
 											{% endif %}

@@ -39,7 +39,10 @@
 				{% set hasMissingWeight = true %}
 			{% endif %}
 			<tr>
-				<td>{{ orderItem ? orderItem.description : '#' ~ item.lineItemId }}{% if orderItem and orderItem.sku %} <code>{{ orderItem.sku }}</code>{% endif %}</td>
+				<td>
+					{{ orderItem ? orderItem.description : '#' ~ item.lineItemId }}{% if orderItem and orderItem.sku %} <code>{{ orderItem.sku }}</code>{% endif %}
+					{% if orderItem %}{% include 'shipments/_includes/line-item-options' with { lineItem: orderItem } only %}{% endif %}
+				</td>
 				<td>{{ item.qty }}</td>
 				<td>{{ hasWeight ? orderItem.weight|number ~ ' ' ~ measurementSettings.weightUnits : 'delivery.notAvailable'|t('shipments') }}</td>
 				<td>{{ hasWeight ? (orderItem.weight * item.qty)|number ~ ' ' ~ measurementSettings.weightUnits : 'delivery.notAvailable'|t('shipments') }}</td>

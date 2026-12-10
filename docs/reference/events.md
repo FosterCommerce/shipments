@@ -254,9 +254,66 @@ Event::on(
 
 **Common use:** record a successful integration cancel, notify downstream systems.
 
-## Debugging
+## `Emails::EVENT_BEFORE_SEND_EMAIL`
 
-Set your site's log level to `info` and all status transitions log their source + target to the `shipments` log category. Increase to `debug` for rules-engine trace output.
+**Fires:** in the send job, after a shipment email is rendered and before Craft's mailer sends it. Doesn't fire for the editor's preview or test send.
+
+**Payload:** `fostercommerce\shipments\events\ShipmentEmailEvent` (cancelable)
+
+| Property   | Type       | Notes                                                        |
+|------------|------------|--------------------------------------------------------------|
+| `email`    | `Email`    | The email's settings.                                        |
+| `shipment` | `Shipment` | The shipment the email is for.                               |
+| `order`    | `Order`    | The shipment's order.                                        |
+| `message`  | `Message`  | The rendered message. Change its recipients or content here. |
+| `isValid`  | `bool`     | Set to `false` to skip the send.                             |
+
+**Listen:**
+
+```php
+Event::on(
+    Emails::class,
+    Emails::EVENT_BEFORE_SEND_EMAIL,
+    static function (ShipmentEmailEvent $event): void {
+        // Copy the store's fulfillment inbox on every email, keeping the email's own BCC.
+        $bcc = array_keys($event->message->getBcc() ?: []);
+        $event->message->setBcc([...$bcc, 'fulfillment@your-store.example']);
+    },
+);
+```
+
+**Common use:** copy every shipment email to an internal inbox, or skip a send a site rule doesn't allow.
+
+## `Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS`
+
+**Fires:** each time a shipment email renders: a send, the editor's preview, or a test send. A Customer email goes to `recipients`, and every email prints them in `{order:email}`. A test send goes only to the person sending it.
+
+**Payload:** `fostercommerce\shipments\events\DefineCustomerRecipientsEvent`
+
+| Property     | Type                    | Notes                                                                  |
+|--------------|-------------------------|------------------------------------------------------------------------|
+| `email`      | `Email`                 | The email's settings.                                                  |
+| `shipment`   | `Shipment`              | The shipment the email is for.                                         |
+| `order`      | `Order`                 | The shipment's order.                                                  |
+| `recipients` | `array<string, string>` | Names keyed by email address. Starts with the order's email, or is empty when the order has none. An empty list fails a Customer email's send. To skip an email, set `isValid` to `false` on `EVENT_BEFORE_SEND_EMAIL`. |
+
+**Listen:**
+
+```php
+Event::on(
+    Emails::class,
+    Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS,
+    static function (DefineCustomerRecipientsEvent $event): void {
+        // Send a company's orders to its purchasing contact instead of the shared account's address.
+        $contact = MyModule::getInstance()->purchasingContactFor($event->order);
+        if ($contact !== null) {
+            $event->recipients = [$contact->email => $contact->fullName];
+        }
+    },
+);
+```
+
+**Common use:** an order placed through a shared or placeholder account, where the order's email isn't a mailbox people read.
 
 ## `Deliveries::EVENT_AFTER_CREATE`
 
@@ -361,3 +418,7 @@ Event::on(
 ```
 
 **Common use:** remove data that can't change a rate, which keeps edits to that data from marking the quote stale.
+
+## Debugging
+
+Set your site's log level to `info` and all status transitions log their source + target to the `shipments` log category. Increase to `debug` for rules-engine trace output.

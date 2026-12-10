@@ -5,16 +5,16 @@
    so the sidebar highlights the current section. Mirrors the pattern in
    `vendor/craftcms/commerce/src/templates/_layouts/settings.twig`. #}
 
-{% set selectedSubnavItem = 'settings' %}
-
-{% set settingsNavItems = {
-	'general': { title: 'settings.nav.general'|t('shipments'), url: 'shipments/settings/general' },
-	'emails': { title: 'nav.emails'|t('shipments'), url: 'shipments/settings/emails' },
-	'integrations': { title: 'nav.integrations'|t('shipments'), url: 'shipments/settings/integrations' },
-	'shipment-fields': { title: 'settings.nav.shipmentFields'|t('shipments'), url: 'shipments/settings/shipment-fields' },
-} %}
-
 {% set selectedItem = selectedItem ?? 'general' %}
+{% set selectedSubnavItem = currentUser.can('shipments-manageSettings') ? 'settings' : selectedItem %}
+
+{# Each link only for someone who can open its page #}
+{% set settingsNavItems = {
+	'general': { title: 'settings.nav.general'|t('shipments'), url: 'shipments/settings/general', permission: 'shipments-manageSettings' },
+	'emails': { title: 'nav.emails'|t('shipments'), url: 'shipments/settings/emails', permission: 'shipments-manageEmails' },
+	'integrations': { title: 'nav.integrations'|t('shipments'), url: 'shipments/settings/integrations', permission: 'shipments-manageIntegrations' },
+	'shipment-fields': { title: 'settings.nav.shipmentFields'|t('shipments'), url: 'shipments/settings/shipment-fields', permission: 'shipments-manageSettings' },
+}|filter(item => currentUser.can(item.permission)) %}
 
 {% block sidebar %}
 	<nav>

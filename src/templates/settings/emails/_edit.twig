@@ -3,140 +3,231 @@
 
 {% set selectedItem = 'emails' %}
 {% set fullPageForm = true %}
-{% set crumbs = [
+{# Settings links only for someone who can open them #}
+{% set crumbs = (currentUser.can('shipments-manageSettings') ? [
 	{ label: 'Settings'|t('app'), url: url('settings') },
 	{ label: 'Plugins'|t('app'), url: url('settings/plugins') },
 	{ label: 'nav.shipments'|t('shipments'), url: url('shipments/settings/general') },
+] : [])|merge([
 	{ label: 'nav.emails'|t('shipments'), url: url('shipments/settings/emails') },
-] %}
+]) %}
+
+{# Marks a tab whose fields have errors, since a failed save can open on another tab #}
+{% set contentHasErrors = ['name', 'to', 'subject', 'body']|filter(attribute => email.getErrors(attribute)|length)|length %}
+{% set advancedHasErrors = ['cc', 'bcc', 'replyTo', 'language']|filter(attribute => email.getErrors(attribute)|length)|length %}
+{% set templatesHasErrors = ['templatePath', 'plainTextTemplatePath']|filter(attribute => email.getErrors(attribute)|length)|length %}
+{% set tabs = {
+	content: { label: 'emails.tab.content'|t('shipments'), url: '#email-content', class: contentHasErrors ? 'error' : null },
+	advanced: { label: 'emails.tab.advanced'|t('shipments'), url: '#email-advanced', class: advancedHasErrors ? 'error' : null },
+	templates: { label: 'emails.tab.templates'|t('shipments'), url: '#email-templates', class: templatesHasErrors ? 'error' : null },
+	triggers: { label: 'emails.tab.triggers'|t('shipments'), url: '#email-triggers' },
+}|merge(currentUser.can('shipments-viewShipments') ? {
+	preview: { label: 'emails.tab.preview'|t('shipments'), url: '#email-preview' },
+} : {}) %}
+
+{# A one-line field that shows variables as pills, posting its text under its id #}
+{% macro tokenField(config) %}
+	{% import "_includes/forms" as forms %}
+	{% set input %}
+		<div class="shipments-token-field">
+			<input type="hidden" id="{{ config.id }}" name="{{ config.id }}" value="{{ config.value }}">
+			<div class="shipments-token-input"></div>
+		</div>
+	{% endset %}
+	{{ forms.field(config|merge({ labelId: config.id ~ '-label' }), input) }}
+{% endmacro %}
 
 {% block content %}
 	{{ actionInput('shipments/emails/save') }}
 	{{ redirectInput('shipments/settings/emails') }}
 	{% if email.id %}<input type="hidden" name="id" value="{{ email.id }}">{% endif %}
 
-	{{ forms.textField({
-		label: 'shipmentEdit.name'|t('shipments'),
-		required: true,
-		id: 'name',
-		name: 'name',
-		value: email.name,
-		errors: email.getErrors('name'),
-	}) }}
-
-	{{ forms.textField({
-		label: 'emails.subject'|t('shipments'),
-		required: true,
-		id: 'subject',
-		name: 'subject',
-		instructions: 'emails.twigContextHelp'|t('shipments'),
-		value: email.subject,
-		errors: email.getErrors('subject'),
-	}) }}
-
-	{{ forms.selectField({
-		label: 'emails.recipientTypeLabel'|t('shipments'),
-		id: 'recipientType',
-		name: 'recipientType',
-		value: email.recipientType,
-		options: recipientTypes|map((displayName, handle) => ({ label: displayName, value: handle }))|values,
-	}) }}
-
-	{{ forms.autosuggestField({
-		label: 'emails.field.to'|t('shipments'),
-		instructions: 'emails.customRecipientHelp'|t('shipments'),
-		id: 'to',
-		name: 'to',
-		value: email.getTo(false),
-		suggestEnvVars: true,
-		errors: email.getErrors('to'),
-	}) }}
-
-	{{ forms.autosuggestField({
-		label: 'emails.field.bcc'|t('shipments'),
-		id: 'bcc',
-		name: 'bcc',
-		value: email.getBcc(false),
-		suggestEnvVars: true,
-	}) }}
-
-	{{ forms.autosuggestField({
-		label: 'emails.field.cc'|t('shipments'),
-		id: 'cc',
-		name: 'cc',
-		value: email.getCc(false),
-		suggestEnvVars: true,
-	}) }}
-
-	{{ forms.textField({
-		label: 'emails.field.replyTo'|t('shipments'),
-		id: 'replyTo',
-		name: 'replyTo',
-		value: email.replyTo,
-	}) }}
-
-	{{ forms.lightswitchField({
-		label: 'shipmentEdit.enabled'|t('shipments'),
-		id: 'enabled',
-		name: 'enabled',
-		on: email.enabled,
-	}) }}
-
-	{{ forms.autosuggestField({
-		label: 'emails.field.htmlTemplatePath'|t('shipments'),
-		required: true,
-		id: 'templatePath',
-		name: 'templatePath',
-		class: 'code',
-		value: email.templatePath,
-		errors: email.getErrors('templatePath'),
-		suggestions: craft.cp.getTemplateSuggestions(),
-	}) }}
-
-	{{ forms.autosuggestField({
-		label: 'emails.field.plainTextTemplatePath'|t('shipments'),
-		id: 'plainTextTemplatePath',
-		name: 'plainTextTemplatePath',
-		class: 'code',
-		value: email.plainTextTemplatePath,
-		suggestions: craft.cp.getTemplateSuggestions(),
-	}) }}
-
-	{{ forms.textField({
-		label: 'emails.field.language'|t('shipments'),
-		required: true,
-		id: 'language',
-		name: 'language',
-		instructions: 'emails.languageHelp'|t('shipments'),
-		value: email.language,
-		errors: email.getErrors('language'),
-	}) }}
-
-	<hr>
-
-	<h2>{{ 'emails.triggers'|t('shipments') }}</h2>
-
-	{% if email.id %}
-		{% set statusFieldOptions = [] %}
-		{% for code, label in statusOptions %}
-			{% set statusFieldOptions = statusFieldOptions|merge([{ label: label, value: code }]) %}
-		{% endfor %}
-
-		{{ forms.checkboxGroupField({
-			label: 'emails.transitionTriggers'|t('shipments'),
-			instructions: 'emails.triggersHelp'|t('shipments'),
-			name: 'statusBindings',
-			values: statusBindings,
-			options: statusFieldOptions,
+	<div id="email-content">
+		{{ forms.lightswitchField({
+			label: 'shipmentEdit.enabled'|t('shipments'),
+			id: 'enabled',
+			name: 'enabled',
+			on: email.enabled,
 		}) }}
-	{% else %}
-		{% set transitionInput %}
-			<p class="light"><em>{{ 'emails.saveFirstForTriggers'|t('shipments') }}</em></p>
+
+		{{ forms.textField({
+			label: 'shipmentEdit.name'|t('shipments'),
+			required: true,
+			id: 'name',
+			name: 'name',
+			value: email.name,
+			errors: email.getErrors('name'),
+		}) }}
+
+		{{ forms.selectField({
+			label: 'emails.recipientTypeLabel'|t('shipments'),
+			id: 'recipientType',
+			name: 'recipientType',
+			value: email.recipientType,
+			options: recipientTypes|map((displayName, handle) => ({ label: displayName, value: handle }))|values,
+		}) }}
+
+		{{ _self.tokenField({
+			label: 'emails.field.to'|t('shipments'),
+			instructions: 'emails.customRecipientHelp'|t('shipments'),
+			id: 'to',
+			value: email.getTo(false),
+			errors: email.getErrors('to'),
+		}) }}
+
+		{{ _self.tokenField({
+			label: 'emails.subject'|t('shipments'),
+			instructions: 'emails.subjectHelp'|t('shipments'),
+			required: true,
+			id: 'subject',
+			value: email.subject,
+			errors: email.getErrors('subject'),
+		}) }}
+
+		{% set bodyInput %}
+			<div class="shipments-token-field shipments-body" data-multiline="1">
+				<input type="hidden" id="body" name="body" value="{{ email.body }}">
+				<div class="shipments-body-toolbar">
+					<button type="button" class="btn small" data-command="bold" title="{{ 'emails.toolbar.bold'|t('shipments') }}"><strong>B</strong></button>
+					<button type="button" class="btn small" data-command="italic" title="{{ 'emails.toolbar.italic'|t('shipments') }}"><em>I</em></button>
+					<button type="button" class="btn small" data-command="heading" title="{{ 'emails.toolbar.heading'|t('shipments') }}">H</button>
+					<button type="button" class="btn small" data-command="bulletList" title="{{ 'emails.toolbar.bulletList'|t('shipments') }}">•</button>
+					<button type="button" class="btn small" data-command="link">{{ 'emails.toolbar.link'|t('shipments') }}</button>
+				</div>
+				<div class="shipments-token-input"></div>
+			</div>
 		{% endset %}
 		{{ forms.field({
-			label: 'emails.transitionTriggers'|t('shipments'),
-			instructions: 'emails.triggersHelp'|t('shipments'),
-		}, transitionInput) }}
+			label: 'emails.field.body'|t('shipments'),
+			instructions: 'emails.bodyHelp'|t('shipments'),
+			id: 'body',
+			labelId: 'body-label',
+			errors: email.getErrors('body'),
+		}, bodyInput) }}
+
+		<p id="body-template-note" class="notice has-icon hidden">
+			<span class="icon" aria-hidden="true"></span>
+			<span class="notice-text">{{ 'emails.bodyTemplateNote'|t('shipments') }}</span>
+		</p>
+	</div>
+
+	<div id="email-advanced" class="hidden">
+		{{ _self.tokenField({
+			label: 'emails.field.cc'|t('shipments'),
+			id: 'cc',
+			value: email.getCc(false),
+			errors: email.getErrors('cc'),
+		}) }}
+
+		{{ _self.tokenField({
+			label: 'emails.field.bcc'|t('shipments'),
+			id: 'bcc',
+			value: email.getBcc(false),
+			errors: email.getErrors('bcc'),
+		}) }}
+
+		{{ _self.tokenField({
+			label: 'emails.field.replyTo'|t('shipments'),
+			id: 'replyTo',
+			value: email.replyTo,
+			errors: email.getErrors('replyTo'),
+		}) }}
+
+		{{ forms.selectField({
+			label: 'emails.field.language'|t('shipments'),
+			required: true,
+			id: 'language',
+			name: 'language',
+			instructions: 'emails.languageHelp'|t('shipments'),
+			options: languageOptions,
+			value: email.language,
+			errors: email.getErrors('language'),
+		}) }}
+	</div>
+
+	<div id="email-templates" class="hidden">
+		{{ forms.autosuggestField({
+			label: 'emails.field.htmlTemplatePath'|t('shipments'),
+			instructions: 'emails.templatePathHelp'|t('shipments'),
+			id: 'templatePath',
+			name: 'templatePath',
+			class: 'code',
+			value: email.templatePath,
+			errors: email.getErrors('templatePath'),
+			suggestions: craft.cp.getTemplateSuggestions(),
+		}) }}
+
+		{{ forms.autosuggestField({
+			label: 'emails.field.plainTextTemplatePath'|t('shipments'),
+			id: 'plainTextTemplatePath',
+			name: 'plainTextTemplatePath',
+			class: 'code',
+			value: email.plainTextTemplatePath,
+			errors: email.getErrors('plainTextTemplatePath'),
+			suggestions: craft.cp.getTemplateSuggestions(),
+		}) }}
+	</div>
+
+	<div id="email-triggers" class="hidden">
+		{% if email.id %}
+			{{ forms.checkboxGroupField({
+				label: 'emails.transitionTriggers'|t('shipments'),
+				instructions: 'emails.triggersHelp'|t('shipments'),
+				name: 'statusBindings',
+				values: statusBindings,
+				options: statusOptions|map((label, code) => ({ label: label, value: code }))|values,
+			}) }}
+		{% else %}
+			{% set transitionInput %}
+				<p class="light"><em>{{ 'emails.saveFirstForTriggers'|t('shipments') }}</em></p>
+			{% endset %}
+			{{ forms.field({
+				label: 'emails.transitionTriggers'|t('shipments'),
+				instructions: 'emails.triggersHelp'|t('shipments'),
+			}, transitionInput) }}
+		{% endif %}
+	</div>
+
+	{# Only for someone who can view the shipment it renders #}
+	{% if currentUser.can('shipments-viewShipments') %}
+	<div id="email-preview" class="hidden">
+		{{ forms.elementSelectField({
+			label: 'emails.previewShipment'|t('shipments'),
+			instructions: 'emails.previewShipmentHelp'|t('shipments'),
+			id: 'previewShipmentId',
+			name: 'previewShipmentId',
+			elementType: 'fostercommerce\\shipments\\elements\\Shipment',
+			elements: previewShipment ? [previewShipment] : [],
+			limit: 1,
+		}) }}
+
+		<div id="shipments-email-preview">
+			<div class="flex">
+				<button type="button" class="btn" data-preview="refresh">{{ 'emails.refreshPreview'|t('shipments') }}</button>
+				<button type="button" class="btn" data-preview="test">{{ 'emails.sendTestButton'|t('shipments', { email: currentUser.email }) }}</button>
+			</div>
+			<p class="error hidden" data-preview="error" role="alert"></p>
+			<dl class="shipments-preview-headers">
+				<dt>{{ 'emails.previewFrom'|t('shipments') }}</dt>
+				<dd data-preview="from"></dd>
+				<dt>{{ 'emails.previewTo'|t('shipments') }}</dt>
+				<dd data-preview="to"></dd>
+				<dt>{{ 'emails.previewSubject'|t('shipments') }}</dt>
+				<dd data-preview="subject"></dd>
+			</dl>
+			{# Sandboxed, so the email's markup can't run on the control panel page #}
+			<iframe class="shipments-preview-frame" sandbox title="{{ 'emails.tab.preview'|t('shipments') }}"></iframe>
+		</div>
+	</div>
 	{% endif %}
+
+	{% do view.registerAssetBundle('fostercommerce\\shipments\\web\\assets\\emaileditor\\EmailEditorAsset') %}
+	{% js %}
+		ShipmentsEmailEditor.init({{ {
+			tokenGroups: tokenGroups,
+			labels: tokenGroups|reduce((labels, group) => labels|merge(group), {}),
+		}|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP'))|raw }});
+	{% endjs %}
+
 	{% include 'shipments/_includes/plugin-footer' %}
 {% endblock %}

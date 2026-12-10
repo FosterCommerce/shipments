@@ -4,7 +4,18 @@
 
 ## Unreleased
 
+> [!WARNING]
+> After updating, run `craft up` locally and commit the removed `config/project/shipments/emails` files.
+
 ### Added
+- Added a body editor and variables to shipment emails, including the order's own fields.
+- Added a “Preview” tab to shipment emails, with a test send.
+- Added a “Duplicate” button to the email list.
+- An email without a template path renders its body in Craft's HTML email template, as Craft's own messages do.
+- Added `Emails::EVENT_BEFORE_SEND_EMAIL`, which can change a shipment email's recipients or content, or skip it.
+- Added `Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS`, for changing a Customer email's recipients.
+- Added a “Shipments -> Emails” nav item for people who can manage emails but not the plugin's other settings.
+- Added each line item's options under its description on the order's Shipments tab, the shipment edit page and its Delivery tab, so lines that share a description can be told apart.
 - Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items.
 - Added a `productTypesToIgnore` setting, so line items of product types that never ship (services, downloads) are left out of shipments and don't count as unallocated.
 - Added an `orderStatusesToCancelShipments` setting (UI: **Order statuses that cancel shipments**).
@@ -36,6 +47,10 @@
 - `orderStatusesToIgnore` plugin setting (UI: **Order statuses to ignore**). Orders whose Commerce status is in this list are auto-untracked on status change. Existing shipments are left intact. Adding a handle to the setting runs a one-time retroactive sweep of orders currently in that status.
 
 ### Changed
+- Shipments now stores emails in each environment's database instead of project config.
+- An email's HTML template path is now optional.
+- Only admins can now add or change Twig in an email's subject and recipients, or environment variables in its recipients.
+- Saving an email now validates its language, template paths and literal addresses.
 - Shipments now requires Craft Commerce 5.7 or later.
 - The “Order requires shipping” switch is locked off on an order whose line items are all skipped, and turning it on is rejected.
 - Replaced the user-editable `ShipmentStatus` model with a fixed enum.
@@ -44,6 +59,9 @@
 - Shipment reference allocation (`{orderRef}-sNNN`) retries once on `DuplicateShipmentReferenceException` for concurrent creates on the same order.
 - Transition emails are enqueued via a DB-backed queue event fired inside the DB transaction, making the push atomic with the status write.
 - Status history records the source integration handle and the external code it sent on every transition, with batched user/integration lookups to avoid N+1s.
+
+### Removed
+- Removed `Emails::CONFIG_EMAILS_KEY`, `Emails::handleChangedEmail()`, `Emails::handleDeletedEmail()` and `models\Email::getConfig()`.
 
 ### Fixed
 - Fixed Attention needed listing orders in an ignored status that were active before the status joined the list. Opening such an order's Shipments tab now ignores it.

@@ -41,9 +41,7 @@ composer require fostercommerce/shipments
 
 **Shipments -> Settings -> Emails.**
 
-Emails send when a shipment transitions to a status you've attached them to. Each email has a subject, a recipient (the customer or a custom address), a Twig template, and an optional language override. The template renders with `shipment` and `order` available.
-
-Pick the statuses that trigger each email at the bottom of the email edit page.
+Emails send when a shipment transitions to a status you've attached them to. Each email has a subject, a body or an HTML template path, and recipients. Pick the statuses that send it on the email's **Triggers** tab.
 
 ## Integrations
 

@@ -11,13 +11,14 @@ use fostercommerce\shipments\db\Table;
  * @property int $id
  * @property string $name
  * @property string $subject
+ * @property ?string $body
  * @property string $recipientType
  * @property ?string $to
  * @property ?string $bcc
  * @property ?string $cc
  * @property ?string $replyTo
  * @property bool $enabled
- * @property string $templatePath
+ * @property ?string $templatePath
  * @property ?string $plainTextTemplatePath
  * @property string $language
  * @property string $dateCreated

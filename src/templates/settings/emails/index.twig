@@ -2,37 +2,59 @@
 
 {% set selectedItem = 'emails' %}
 {% set title = 'nav.shipmentEmails'|t('shipments') %}
-{% set crumbs = [
+{# Settings links only for someone who can open them #}
+{% set crumbs = currentUser.can('shipments-manageSettings') ? [
 	{ label: 'Settings'|t('app'), url: url('settings') },
 	{ label: 'Plugins'|t('app'), url: url('settings/plugins') },
 	{ label: 'nav.shipments'|t('shipments'), url: url('shipments/settings/general') },
-] %}
+] : [] %}
 
 {% block actionButton %}
 	<a href="{{ url('shipments/settings/emails/new') }}" class="btn submit add icon">{{ 'emails.new'|t('shipments') }}</a>
 {% endblock %}
 
+{# Escaped text with each known variable shown as a pill #}
+{% macro withPills(text, tokenLabels) %}
+	{%- set html = text|e -%}
+	{%- for token, label in tokenLabels -%}
+		{%- set html = html|replace({ ('{' ~ token ~ '}'): '<span class="shipments-variable">' ~ label|e ~ '</span>' }) -%}
+	{%- endfor -%}
+	{{- html|raw -}}
+{% endmacro %}
+
 {% block content %}
 	{% if emails|length %}
-		<table class="data fullwidth collapsible">
+		<table class="data fullwidth collapsible shipments-token-cell">
 			<thead>
 				<tr>
 					<th>{{ 'shipmentEdit.name'|t('shipments') }}</th>
 					<th>{{ 'emails.subject'|t('shipments') }}</th>
-					<th>{{ 'emails.recipient'|t('shipments') }}</th>
-					<th>{{ 'shipmentEdit.enabled'|t('shipments') }}</th>
+					<th>{{ 'emails.recipients'|t('shipments') }}</th>
+					<th class="thin"><span class="visually-hidden">{{ 'common.actions'|t('shipments') }}</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				{% for email in emails %}
 					<tr data-id="{{ email.id }}">
-						<td><a href="{{ email.cpEditUrl }}">{{ email.name }}</a></td>
-						<td>{{ email.subject }}</td>
-						<td>{{ (email.recipientType == 'customer' ? 'emails.recipientType.customer' : 'emails.recipientType.custom')|t('shipments') }}</td>
+						<th scope="row">
+							<span class="status {{ email.enabled ? 'enabled' : 'disabled' }}" title="{{ (email.enabled ? 'shipmentEdit.enabled' : 'common.disabled')|t('shipments') }}"></span>
+							<a href="{{ email.cpEditUrl }}">{{ email.name }}</a>
+						</th>
+						<td>{{ _self.withPills(email.subject, tokenLabels) }}</td>
 						<td>
-							{% if email.enabled %}
-								<span data-icon="check" title="{{ 'shipmentEdit.enabled'|t('shipments') }}"></span>
+							{% if email.recipientType == 'customer' %}
+								{{ 'emails.recipientType.customer'|t('shipments') }}
+							{% else %}
+								{{ _self.withPills(email.getTo(false), tokenLabels) }}
 							{% endif %}
+						</td>
+						<td class="nowrap">
+							<form method="post" class="inline">
+								{{ csrfInput() }}
+								{{ actionInput('shipments/emails/duplicate') }}
+								{{ hiddenInput('id', email.id) }}
+								<button type="submit" class="btn small">{{ 'emails.duplicate'|t('shipments') }}</button>
+							</form>
 						</td>
 					</tr>
 				{% endfor %}
@@ -43,5 +65,6 @@
 			<p>{{ 'emails.emptyState.none'|t('shipments') }}</p>
 		</div>
 	{% endif %}
+	{% do view.registerAssetBundle('fostercommerce\\shipments\\web\\assets\\emaileditor\\EmailStylesAsset') %}
 	{% include 'shipments/_includes/plugin-footer' %}
 {% endblock %}
