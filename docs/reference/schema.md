@@ -123,18 +123,19 @@ Notification-email definitions.
 |-------------------------|------------------|------------------------------------------------------|
 | `id`                    | int PK           |                                                      |
 | `name`                  | varchar NOT NULL |                                                      |
-| `subject`               | varchar NOT NULL | Twig-rendered against the email context.             |
+| `subject`               | varchar NOT NULL | Twig, then tokens, rendered against the email context. |
+| `body`                  | mediumtext       | Editor HTML with `{order:reference}`-style tokens. Unused when `templatePath` is set. |
 | `recipientType`         | varchar(20)      | `customer` or `custom`. Default `customer`.          |
-| `to`                    | varchar          | Twig-rendered when `recipientType='custom'`.         |
-| `bcc`                   | varchar          | Twig-rendered.                                       |
-| `cc`                    | varchar          | Twig-rendered.                                       |
-| `replyTo`               | varchar          | Twig-rendered.                                       |
+| `to`                    | varchar          | Twig, then tokens, when `recipientType='custom'`.    |
+| `bcc`                   | varchar          | Twig, then tokens.                                   |
+| `cc`                    | varchar          | Twig, then tokens.                                   |
+| `replyTo`               | varchar          | Twig, then tokens.                                   |
 | `enabled`               | bool             | Default true.                                        |
-| `templatePath`          | varchar NOT NULL | HTML template path.                                  |
+| `templatePath`          | varchar          | Optional HTML template that renders the whole email, in place of the body. |
 | `plainTextTemplatePath` | varchar          | Optional.                                            |
 | `language`              | varchar(50)      | `orderLanguage` or a specific site language code.    |
 
-Project-config-backed.
+Stored per environment, not in project config, so edits made on production stay there.
 
 ## `shipments_transition_emails`
 

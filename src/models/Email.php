@@ -7,8 +7,10 @@ namespace fostercommerce\shipments\models;
 use Craft;
 use craft\base\Model;
 use craft\commerce\elements\Order;
+use craft\commerce\helpers\Locale as LocaleHelper;
 use craft\helpers\App;
 use craft\helpers\UrlHelper;
+use craft\web\View;
 use fostercommerce\shipments\Plugin;
 use fostercommerce\shipments\records\Email as EmailRecord;
 use yii\base\InvalidArgumentException;
@@ -26,6 +28,11 @@ class Email extends Model
 	public ?string $name = null;
 
 	public ?string $subject = null;
+
+	/**
+	 * @var string|null HTML with `{order:reference}`-style tokens
+	 */
+	public ?string $body = null;
 
 	public string $recipientType = EmailRecord::TYPE_CUSTOMER;
 
@@ -116,29 +123,49 @@ class Email extends Model
 	}
 
 	/**
-	 * Returns the project config payload for this email.
-	 *
-	 * @return array<string, mixed>
+	 * @return array<string, string|array{optgroup: string}> labels keyed by language, as Commerce's email settings list them
 	 */
-	public function getConfig(): array
+	public static function languageOptions(): array
 	{
-		$to = $this->getTo(false);
-		$bcc = $this->getBcc(false);
-		$cc = $this->getCc(false);
-
 		return [
-			'name' => $this->name,
-			'subject' => $this->subject,
-			'recipientType' => $this->recipientType,
-			'to' => $to === null || $to === '' ? null : $to,
-			'bcc' => $bcc === null || $bcc === '' ? null : $bcc,
-			'cc' => $cc === null || $cc === '' ? null : $cc,
-			'replyTo' => $this->replyTo === null || $this->replyTo === '' ? null : $this->replyTo,
-			'enabled' => $this->enabled,
-			'templatePath' => $this->templatePath === null || $this->templatePath === '' ? null : $this->templatePath,
-			'plainTextTemplatePath' => $this->plainTextTemplatePath === null || $this->plainTextTemplatePath === '' ? null : $this->plainTextTemplatePath,
-			'language' => $this->language,
+			EmailRecord::LOCALE_ORDER_LANGUAGE => Craft::t(Plugin::HANDLE, 'emails.language.orderLanguage'),
+			...LocaleHelper::getSiteAndOtherLanguages(),
 		];
+	}
+
+	/**
+	 * Checks addresses that are already final, since one with Twig, a variable or an environment variable only resolves as it sends.
+	 */
+	public function validateAddresses(string $attribute): void
+	{
+		// To is unused unless the recipient type is Custom, and the editor hides it
+		if ($attribute === 'to' && $this->recipientType !== EmailRecord::TYPE_CUSTOM) {
+			return;
+		}
+
+		$value = trim((string) match ($attribute) {
+			'to' => $this->getTo(false),
+			'cc' => $this->getCc(false),
+			'bcc' => $this->getBcc(false),
+			default => $this->replyTo,
+		});
+		if ($value === '' || preg_match('/[{$]|^@/', $value) === 1) {
+			return;
+		}
+
+		$addresses = (array) preg_split('/[\s,;]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+		$invalidAddresses = array_filter($addresses, static fn (mixed $address): bool => filter_var($address, FILTER_VALIDATE_EMAIL) === false);
+		if ($invalidAddresses !== []) {
+			$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.invalidAddresses'));
+		}
+	}
+
+	public function validateTemplatePath(string $attribute): void
+	{
+		$templatePath = (string) $this->{$attribute};
+		if ($templatePath !== '' && ! Craft::$app->getView()->doesTemplateExist($templatePath, View::TEMPLATE_MODE_SITE)) {
+			$this->addError($attribute, Craft::t(Plugin::HANDLE, 'error.templateNotFound'));
+		}
 	}
 
 	/**
@@ -147,7 +174,16 @@ class Email extends Model
 	protected function defineRules(): array
 	{
 		return [
-			[['name', 'subject', 'templatePath', 'language'], 'required'],
+			[['name', 'subject', 'language'], 'required'],
+			[['body'],
+				'required',
+				'when' => static fn (self $email): bool => $email->templatePath === null || $email->templatePath === '',
+				'message' => Craft::t(Plugin::HANDLE, 'error.bodyOrTemplateRequired')],
+			[['language'],
+				'in',
+				'range' => array_keys(self::languageOptions())],
+			[['to', 'cc', 'bcc', 'replyTo'], 'validateAddresses'],
+			[['templatePath', 'plainTextTemplatePath'], 'validateTemplatePath'],
 			[['recipientType'],
 				'in',
 				'range' => [EmailRecord::TYPE_CUSTOMER, EmailRecord::TYPE_CUSTOM]],
@@ -157,6 +193,7 @@ class Email extends Model
 				'message' => Craft::t(Plugin::HANDLE, 'error.toRequiredForCustom')],
 			[[
 				'bcc',
+				'body',
 				'cc',
 				'enabled',
 				'id',

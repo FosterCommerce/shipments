@@ -71,9 +71,9 @@ An inbound code with no matching mapping is skipped; the shipment's status doesn
 
 ## 7. Attach a notification email
 
-Go to **Shipments -> Settings -> Emails -> New** (admin-only by default). Fill in the usual email fields: subject, template path (autocompletes from your site templates), recipient type, enabled. Save.
+Go to **Shipments -> Settings -> Emails -> New** (admin-only by default). Fill in the name, subject and body, and pick the recipient type. Use the **+** button beside a field to add the order's and shipment's details. Save.
 
-Re-open the email. You'll see a **Transition triggers** section: a checkbox per status. Check `shipped` to send this email every time a shipment moves to shipped.
+Re-open the email and go to its **Triggers** tab. Check `shipped` to send this email every time a shipment moves to shipped.
 
 Save. The next matching status change queues the email for sending. The queue push and the status save commit together, so emails can't go missing if the save rolls back.
 

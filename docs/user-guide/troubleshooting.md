@@ -39,12 +39,12 @@ Common causes:
 Check:
 
 1. The email is **Enabled** (the lightswitch on the email edit page).
-2. The email has a **Transition trigger** checked for the status you're changing to. Triggers are at the bottom of the email edit page.
+2. The email has a **Transition trigger** checked for the status you're changing to. Triggers are on the email's **Triggers** tab.
 3. The shipment actually changed to a code with a trigger. Editing and saving without changing status doesn't fire anything.
 4. Craft's queue is running. `./craft queue/run`. If the queue is stalled, emails pile up there.
-5. The HTML template path resolves. A missing template fails the job with a log error.
-6. For **Custom** recipients: the To field renders to at least one valid address. Check the log for render errors.
-7. For **Customer** recipients: the order has a customer email. Orders without one skip the send with a log warning.
+5. If the email has an HTML template path, the template still exists. A missing template fails the job with a log error.
+6. Every recipient renders to a valid address. One invalid address fails the whole send; check the log for render errors.
+7. For **Customer** recipients: the order has a customer email, or an `EVENT_DEFINE_CUSTOMER_RECIPIENTS` handler sets recipients. Otherwise the send job fails with an error.
 
 Inspect queued jobs: **Utilities -> Queue Manager**. Look for the email send jobs; failed ones show the error.
 

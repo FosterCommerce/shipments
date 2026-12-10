@@ -11,8 +11,16 @@ How the pieces fit together. Audience: developers extending or integrating with 
 - **`shipments_integration_references`**, per-shipment rows mapping `(shipmentId, integrationId) -> externalId + optional url override`.
 - **`shipments_integration_status_maps`**, per-integration translation table between the integration's vocabulary and our `Status` enum. Rows have `direction` (inbound/outbound/bidirectional), `externalCode`, `externalLabel`, `internalCode`.
 - **`shipments_transition_emails`**, bindings from `toCode` to notification emails.
-- **`shipments_emails`**, notification-email definitions (project-config backed).
+- **`shipments_emails`**, notification-email definitions, stored per environment.
 - **`shipments_tracked_orders`**, which completed orders the plugin is actively watching for fulfillment, plus each order's cached `shippable` verdict, `state` (active or ignored), and `underAllocated` flag. The Attention page joins this table; orders without a row are invisible to it.
+
+## Control panel assets
+
+To change the email editor's JavaScript, edit `src/web/assets/emaileditor/src`. Then run the build from the plugin root and commit the rebuilt `dist` folder, which installs use without Node.
+
+```sh
+npm install && npm run build
+```
 
 ## Status model
 

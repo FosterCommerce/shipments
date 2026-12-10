@@ -67,7 +67,7 @@ For the full handle list, see the [permissions reference](../reference/permissio
 
 Edit, Transition, Delete, and Push all nest under View. You can't grant any of them without also granting View. Craft's permission editor shows this in the UI.
 
-Manage integrations, Manage emails, and Manage settings are independent. You can give someone email-management access without giving them view access to shipments.
+Manage integrations, Manage emails, and Manage settings are independent. You can give someone email-management access without giving them view access to shipments. Without View shipments, the email page has no **Preview** tab.
 
 ## How denial looks
 
