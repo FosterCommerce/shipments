@@ -8,14 +8,6 @@
 	@var statusOptions array<string, string>
 #}
 
-{% macro label(orderLineItem) %}
-	<strong>{{ orderLineItem.description ?: orderLineItem.snapshot.title ?? orderLineItem.sku ?: orderLineItem.id }}</strong>
-	{% if orderLineItem.sku %}
-		<br><code class="light">{{ orderLineItem.sku }}</code>
-	{% endif %}
-	{% include 'shipments/_includes/line-item-options' with { lineItem: orderLineItem } only %}
-{% endmacro %}
-
 {% set fullPageForm = true %}
 
 {% set statusSelectOptions = [] %}
@@ -44,18 +36,44 @@
 
 {% block details %}
 	<div class="meta">
-		{{ forms.lightswitchField({
-			label: 'shipmentEdit.enabled'|t('shipments'),
-			instructions: 'shipmentEdit.disableReturnsLineItems'|t('shipments'),
-			id: 'enabled',
-			name: 'enabled',
-			on: shipment.enabled,
-		}) }}
+		{% set statusInput %}
+			<div class="flex shipments-status-row">
+				{{ forms.select({
+					id: 'status',
+					name: 'status',
+					value: shipment.status,
+					options: statusSelectOptions,
+					inputAttributes: { 'data-saved-status': shipment.status, 'data-emailing-statuses': emailingStatuses|json_encode },
+				}) }}
+				{# Shown once the status changes to one that sends an email #}
+				<div class="shipments-suppress-emails hidden">
+					{{ forms.checkbox({
+						label: 'shipmentEdit.suppressEmails'|t('shipments'),
+						id: 'suppressEmails',
+						name: 'suppressEmails',
+					}) }}
+				</div>
+			</div>
+			{# Shown once the status changes, since the note is saved with the change #}
+			<input type="text" class="text fullwidth shipments-status-note hidden" id="statusMessage" name="statusMessage"
+				placeholder="{{ 'shipmentEdit.statusNotePlaceholder'|t('shipments') }}"
+				aria-label="{{ 'shipmentEdit.statusChangeNote'|t('shipments') }}">
+		{% endset %}
+		{{ forms.field({
+			label: 'shipmentEdit.statusLabel'|t('shipments'),
+			id: 'status',
+		}, statusInput) }}
+	</div>
+
+	<div class="meta">
 		<div class="field">
 			<div class="heading">{{ 'delivery.deliveryAddress'|t('shipments') }}</div>
 			<div class="input">
 			{% if deliveryAddress %}
-				{{ deliveryAddress|address }}
+				<div class="shipments-address">
+					{{ deliveryAddress|address }}
+					{% hook 'cp.shipments.shipment.address' %}
+				</div>
 			{% else %}
 				<p class="light">{{ 'delivery.noDeliveryAddress'|t('shipments') }}</p>
 			{% endif %}
@@ -63,20 +81,7 @@
 		</div>
 	</div>
 
-	<hr>
 	<div class="meta read-only">
-		<div class="data">
-			<h5 class="heading">{{ 'shipmentEdit.statusLabel'|t('shipments') }}</h5>
-			<div class="value">{{ shipment.getAttributeHtml('status')|raw }}</div>
-		</div>
-		<div class="data">
-			<h5 class="heading">{{ 'shipmentEdit.orderAllocation'|t('shipments') }}</h5>
-			<div class="value">{{ shipment.getAttributeHtml('orderAllocation')|raw }}</div>
-		</div>
-		<div class="data">
-			<h5 class="heading">{{ 'index.column.reference'|t('shipments') }}</h5>
-			<div class="value"><code>{{ shipment.reference }}</code></div>
-		</div>
 		<div class="data">
 			<h5 class="heading">{{ 'shipmentEdit.order'|t('shipments') }}</h5>
 			<div class="value">
@@ -106,39 +111,58 @@
 				<div class="value">{{ shipment.dateCreated|datetime('short') }}</div>
 			</div>
 		{% endif %}
-		{% if shipment.dateUpdated %}
-			<div class="data">
-				<h5 class="heading">{{ 'index.column.updated'|t('shipments') }}</h5>
-				<div class="value">{{ shipment.dateUpdated|datetime('short') }}</div>
-			</div>
-		{% endif %}
 	</div>
 
 	{% if pushableIntegrations|length and currentUser.can(constant('fostercommerce\\shipments\\Plugin::PERMISSION_PUSH')) %}
 		<fieldset>
 			<legend class="h6">{{ 'nav.integrations'|t('shipments') }}</legend>
-			<div class="meta">
+			<div class="meta shipments-integrations-meta">
 			{% for integration in pushableIntegrations %}
-				<div class="field">
-					<div class="input ltr">
-						<button type="button" class="btn shipments-push-integration" data-shipment-id="{{ shipment.id }}" data-integration-id="{{ integration.id }}">
-							{{ 'shipmentEdit.pushTo'|t('shipments', { name: integration.name }) }}
+				<div class="data">
+					<h5 class="heading">{{ integration.name }}</h5>
+					<div class="value">
+						<button type="button" class="btn small shipments-push-integration" data-shipment-id="{{ shipment.id }}" data-integration-id="{{ integration.id }}">
+							{{ 'shipmentEdit.push'|t('shipments') }}
 						</button>
 					</div>
 				</div>
 			{% endfor %}
 			{% if shipment.dateLastPushAttempt %}
-				<p class="light shipments-push-meta">
-					{{ 'settings.integrations.lastAttempt'|t('shipments') }}:
-					{{ shipment.dateLastPushAttempt|datetime('short') }}
-					{% if shipment.lastPushAttemptError %}
-						<br><code class="error">{{ shipment.lastPushAttemptError }}</code>
-					{% endif %}
-				</p>
+				<div class="data">
+					<h5 class="heading">{{ 'settings.integrations.lastAttempt'|t('shipments') }}</h5>
+					<div class="value">
+						{{ shipment.dateLastPushAttempt|datetime('short') }}
+						{% if shipment.lastPushAttemptError %}
+							<div class="error smalltext">{{ shipment.lastPushAttemptError }}</div>
+						{% endif %}
+					</div>
+				</div>
 			{% endif %}
 			</div>
 		</fieldset>
 	{% endif %}
+
+	<fieldset>
+		<legend class="h6">{{ 'shipmentEdit.notesHeading'|t('shipments') }}</legend>
+		<div class="meta">
+			{{ forms.textareaField({
+				label: 'shipmentEdit.fulfillmentNote'|t('shipments'),
+				id: 'fulfillmentNotes',
+				name: 'fulfillmentNotes',
+				class: 'nicetext',
+				rows: 1,
+				value: shipment.fulfillmentNotes,
+			}) }}
+			{{ forms.textareaField({
+				label: 'shipmentEdit.shippingNote'|t('shipments'),
+				id: 'shippingNotes',
+				name: 'shippingNotes',
+				class: 'nicetext',
+				rows: 1,
+				value: shipment.shippingNotes,
+			}) }}
+		</div>
+	</fieldset>
 {% endblock %}
 
 {% block content %}
@@ -146,216 +170,90 @@
 	{{ redirectInput(shipment.cpEditUrl) }}
 	<input type="hidden" name="id" value="{{ shipment.id }}">
 
-	{# Details tab #}
+	{% set measurementSettings = craft.commerce.settings %}
+	{% set orderLineItemsById = order.getLineItems()|index('id') %}
+
+	{# Shipment tab: the package, then how to get it a carrier label #}
 	<div id="shipment-details">
-		<h2>{{ 'shipmentEdit.statusLabel'|t('shipments') }}</h2>
+		{% include 'shipments/_cp/shipment/_package' with deliveryContext %}
 
-		{{ forms.selectField({
-			label: 'shipmentEdit.statusLabel'|t('shipments'),
-			instructions: 'shipmentEdit.statusHelp'|t('shipments'),
-			id: 'status',
-			name: 'status',
-			value: shipment.status,
-			options: statusSelectOptions,
-		}) }}
-
-		{{ forms.checkboxField({
-			label: 'shipmentEdit.suppressEmails'|t('shipments'),
-			instructions: 'shipmentEdit.suppressEmailsHelp'|t('shipments'),
-			id: 'suppressEmails',
-			name: 'suppressEmails',
-		}) }}
-
-		{{ forms.textareaField({
-			label: 'shipmentEdit.statusChangeNote'|t('shipments'),
-			instructions: 'shipmentEdit.statusNoteHelp'|t('shipments'),
-			id: 'statusMessage',
-			name: 'statusMessage',
-			class: 'fullwidth',
-			rows: 2,
-		}) }}
-
-		{{ forms.textareaField({
-			label: 'shipmentEdit.note'|t('shipments'),
-			instructions: 'shipmentEdit.fulfillmentNoteHelp'|t('shipments'),
-			id: 'fulfillmentNotes',
-			name: 'fulfillmentNotes',
-			class: 'fullwidth',
-			rows: 3,
-			value: shipment.fulfillmentNotes,
-		}) }}
-
-		<hr>
-
-		<h2>{{ 'shipmentEdit.tracking.heading'|t('shipments') }}</h2>
-
-		<div class="flex shipments-field-row">
-			<div class="flex-grow">
-				{{ forms.textField({
-					label: 'shipmentEdit.tracking.carrier'|t('shipments'),
-					id: 'carrier',
-					name: 'carrier',
-					class: 'fullwidth',
-					value: shipment.carrier,
-				}) }}
+		{% if deliveryContext.hasDeliveryProviders and not deliveryContext.activeDelivery and shipment.status not in ['shipped', 'cancelled'] %}
+			<div id="delivery">
+				{% include 'shipments/_cp/shipment/_delivery' with deliveryContext %}
 			</div>
-			<div class="flex-grow">
-				{{ forms.textField({
-					label: 'shipmentEdit.tracking.service'|t('shipments'),
-					id: 'service',
-					name: 'service',
-					class: 'fullwidth',
-					value: shipment.service,
-				}) }}
-			</div>
-		</div>
-
-		<div class="flex shipments-field-row">
-			<div class="flex-grow">
-				{{ forms.textField({
-					label: 'shipmentEdit.tracking.number'|t('shipments'),
-					id: 'trackingNumber',
-					name: 'trackingNumber',
-					class: 'fullwidth',
-					value: shipment.trackingNumber,
-				}) }}
-			</div>
-			<div class="flex-grow">
-				{{ forms.textField({
-					label: 'shipmentEdit.tracking.url'|t('shipments'),
-					id: 'trackingUrl',
-					name: 'trackingUrl',
-					class: 'fullwidth ltr',
-					value: shipment.trackingUrl,
-				}) }}
-			</div>
-		</div>
-
-		{{ forms.textField({
-			label: 'shipmentEdit.transitDays'|t('shipments'),
-			instructions: 'shipmentEdit.transitDaysHelp'|t('shipments'),
-			id: 'transitDays',
-			name: 'transitDays',
-			type: 'number',
-			min: 0,
-			step: 1,
-			value: shipment.transitDays,
-			errors: shipment.getErrors('transitDays'),
-		}) }}
-
-		{{ forms.textareaField({
-			label: 'shipmentEdit.note'|t('shipments'),
-			instructions: 'shipmentEdit.shippingNoteHelp'|t('shipments'),
-			id: 'shippingNotes',
-			name: 'shippingNotes',
-			class: 'fullwidth',
-			rows: 3,
-			value: shipment.shippingNotes,
-		}) }}
-	</div>
-
-	<div id="delivery" class="hidden">
-		{% include 'shipments/_cp/shipment/_delivery' with deliveryTab %}
-	</div>
-
-	{# Line items tab #}
-	{# Editing is gated to enabled, non-trashed shipments: a disabled or trashed shipment's line
-	   items don't count toward allocation, so the "available" math and overflow guard would be
-	   incoherent. A shipment with a status that locks orders is read-only too. #}
-	{% import _self as lineItemMacros %}
-	{% set lineItemsEditable = shipment.enabled and not shipment.trashed and not lineItemsLocked %}
-	<div id="line-items" class="hidden">
-		{% if shipment.lineItems|length %}
-			{% if lineItemsEditable %}
-				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.adjustIntro'|t('shipments') }}</p>
-			{% elseif lineItemsLocked %}
-				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.lockedInFulfillment'|t('shipments', { status: shipment.statusEnum.label() }) }}</p>
-			{% else %}
-				<p class="light shipments-membership-note">{{ 'shipmentEdit.lineItems.readOnlyNote'|t('shipments') }}</p>
-			{% endif %}
-
-			{# No nested `<form>`: this tab lives inside the page's full-page form, and HTML5 strips
-			   nested forms. The save button posts via `Craft.sendActionRequest`, like the order tab. #}
-			<div id="shipments-line-items-editor" data-shipment-id="{{ shipment.id }}">
-				<table class="data fullwidth">
-					<thead>
-						<tr>
-							<th>{{ 'shipmentEdit.lineItems.lineItem'|t('shipments') }}</th>
-							{% if lineItemsEditable %}<th class="thin">{{ 'shipmentEdit.lineItems.available'|t('shipments') }}</th>{% endif %}
-							<th class="thin">{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}</th>
-						</tr>
-					</thead>
-					<tbody>
-						{% for shipmentLineItem in shipment.lineItems %}
-							{% set orderLineItem = null %}
-							{% for candidate in order.getLineItems() %}
-								{% if candidate.id == shipmentLineItem.lineItemId %}
-									{% set orderLineItem = candidate %}
-								{% endif %}
-							{% endfor %}
-							{% set availableQty = shipmentLineItem.qty + (unallocatedPool[shipmentLineItem.lineItemId] ?? 0) %}
-							<tr data-line-item-id="{{ shipmentLineItem.lineItemId }}">
-								<td>
-									{% if orderLineItem %}
-										{{ lineItemMacros.label(orderLineItem) }}
-										<br><span class="light shipments-line-item-id-hint">{{ 'shipmentEdit.lineItems.lineItemId'|t('shipments') }}: <code>{{ shipmentLineItem.lineItemId }}</code></span>
-									{% else %}
-										<code>#{{ shipmentLineItem.lineItemId }}</code>
-										<br><span class="light shipments-line-item-id-hint">{{ 'shipmentEdit.lineItems.noLongerOnOrder'|t('shipments') }}</span>
-									{% endif %}
-								</td>
-								{% if lineItemsEditable %}
-									<td>{{ availableQty }}</td>
-									<td>
-										<input type="number" class="text shipments-line-item-qty" min="0" max="{{ availableQty }}" step="1"
-											name="lineItems[{{ shipmentLineItem.lineItemId }}]" value="{{ shipmentLineItem.qty }}"
-											data-line-item-id="{{ shipmentLineItem.lineItemId }}">
-									</td>
-								{% else %}
-									<td><strong>{{ shipmentLineItem.qty }}</strong></td>
-								{% endif %}
-							</tr>
-						{% endfor %}
-
-						{# List the order's unallocated line items, so staff can add them to this shipment #}
-						{% if lineItemsEditable %}
-							{% set shipmentLineItemIds = shipment.lineItems|column('lineItemId') %}
-							{% for orderLineItem in order.getLineItems() %}
-								{% set unallocatedQty = unallocatedPool[orderLineItem.id] ?? 0 %}
-								{% if unallocatedQty > 0 and orderLineItem.id not in shipmentLineItemIds %}
-									<tr data-line-item-id="{{ orderLineItem.id }}">
-										<td>
-											{{ lineItemMacros.label(orderLineItem) }}
-											<br><span class="light shipments-line-item-id-hint">{{ 'shipmentEdit.lineItems.unallocated'|t('shipments') }}</span>
-										</td>
-										<td>{{ unallocatedQty }}</td>
-										<td>
-											<input type="number" class="text shipments-line-item-qty" min="0" max="{{ unallocatedQty }}" step="1"
-												name="lineItems[{{ orderLineItem.id }}]" value="0"
-												data-line-item-id="{{ orderLineItem.id }}">
-										</td>
-									</tr>
-								{% endif %}
-							{% endfor %}
-						{% endif %}
-					</tbody>
-				</table>
-
-				{% if lineItemsEditable %}
-					<div class="buttons shipments-buttons-row">
-						<button type="button" class="btn submit" id="shipments-save-line-items" data-shipment-id="{{ shipment.id }}">{{ 'shipmentEdit.lineItems.save'|t('shipments') }}</button>
-					</div>
-				{% endif %}
-			</div>
-		{% else %}
-			<p class="light">{{ 'shipmentEdit.lineItems.noneOnShipment'|t('shipments') }}</p>
 		{% endif %}
 	</div>
 
-	{# Integration references tab #}
-	<div id="integration-references" class="hidden">
+	{# History tab: what changed, and the shipment's references in other systems #}
+	<div id="history" class="hidden">
+		<h2>{{ 'shipmentEdit.statusHistory.heading'|t('shipments') }}</h2>
+		{% if statusHistory|length %}
+			<table class="data fullwidth" id="shipments-history-table">
+				<thead>
+					<tr>
+						<th>{{ 'shipmentEdit.statusHistory.from'|t('shipments') }}</th>
+						<th>{{ 'emails.field.to'|t('shipments') }}</th>
+						<th>{{ 'shipmentEdit.statusHistory.updatedBy'|t('shipments') }}</th>
+						<th>{{ 'shipmentEdit.statusHistory.source'|t('shipments') }}</th>
+						<th>{{ 'shipmentEdit.statusHistory.date'|t('shipments') }}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for entry in statusHistory %}
+						<tr>
+							<td>
+								{% if entry.fromCode %}
+									{{ entry.fromCode.label() }}
+								{% else %}
+									<span class="light">-</span>
+								{% endif %}
+							</td>
+							<td>
+								{% if entry.toCode %}
+									<strong>{{ entry.toCode.label() }}</strong>
+								{% else %}
+									<span class="light">-</span>
+								{% endif %}
+								{% if entry.message %}
+									<div class="light shipments-history-message">{{ entry.message }}</div>
+								{% endif %}
+							</td>
+							<td>
+								{% if entry.user %}
+									<a href="{{ entry.user.cpEditUrl }}">{{ entry.user.name ?? entry.user.username }}</a>
+								{% else %}
+									<span class="light">{{ 'shipmentEdit.statusHistory.sourceSystem'|t('shipments') }}</span>
+								{% endif %}
+							</td>
+							<td>
+								{% if entry.sourceIntegration %}
+									<a href="{{ entry.sourceIntegration.cpEditUrl }}">{{ entry.sourceIntegration.name }}</a>
+									{% if entry.sourceExternalCode %}
+										<br><code class="light">{{ entry.sourceExternalCode }}</code>
+									{% endif %}
+								{% else %}
+									<span class="light">{{ 'shipmentEdit.statusHistory.sourceCp'|t('shipments') }}</span>
+								{% endif %}
+							</td>
+							<td>
+								{% if entry.date %}
+									{{ entry.date|datetime('short') }}
+								{% else %}
+									<span class="light">-</span>
+								{% endif %}
+							</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		{% else %}
+			<p class="light">{{ 'shipmentEdit.statusHistory.none'|t('shipments') }}</p>
+		{% endif %}
+
+		<hr>
+		<h2>{{ 'shipmentEdit.references.heading'|t('shipments') }}</h2>
 		{% if integrations|length %}
-			<p class="light">{{ 'shipmentEdit.references.intro'|t('shipments') }}</p>
+			<p class="shipments-instructions">{{ 'shipmentEdit.references.intro'|t('shipments') }}</p>
 
 			{% set sourceOptions = [] %}
 			{% for source in integrations %}
@@ -424,72 +322,6 @@
 		{% endif %}
 	</div>
 
-	{# Status history tab #}
-	<div id="status-history" class="hidden">
-		{% if statusHistory|length %}
-			<table class="data fullwidth" id="shipments-history-table">
-				<thead>
-					<tr>
-						<th>{{ 'shipmentEdit.statusHistory.from'|t('shipments') }}</th>
-						<th>{{ 'emails.field.to'|t('shipments') }}</th>
-						<th>{{ 'shipmentEdit.statusHistory.updatedBy'|t('shipments') }}</th>
-						<th>{{ 'shipmentEdit.statusHistory.source'|t('shipments') }}</th>
-						<th>{{ 'shipmentEdit.statusHistory.date'|t('shipments') }}</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for entry in statusHistory %}
-						<tr>
-							<td>
-								{% if entry.fromCode %}
-									{{ entry.fromCode.label() }}
-								{% else %}
-									<span class="light">-</span>
-								{% endif %}
-							</td>
-							<td>
-								{% if entry.toCode %}
-									<strong>{{ entry.toCode.label() }}</strong>
-								{% else %}
-									<span class="light">-</span>
-								{% endif %}
-								{% if entry.message %}
-									<div class="light shipments-history-message">{{ entry.message }}</div>
-								{% endif %}
-							</td>
-							<td>
-								{% if entry.user %}
-									<a href="{{ entry.user.cpEditUrl }}">{{ entry.user.name ?? entry.user.username }}</a>
-								{% else %}
-									<span class="light">{{ 'shipmentEdit.statusHistory.sourceSystem'|t('shipments') }}</span>
-								{% endif %}
-							</td>
-							<td>
-								{% if entry.sourceIntegration %}
-									<a href="{{ entry.sourceIntegration.cpEditUrl }}">{{ entry.sourceIntegration.name }}</a>
-									{% if entry.sourceExternalCode %}
-										<br><code class="light">{{ entry.sourceExternalCode }}</code>
-									{% endif %}
-								{% else %}
-									<span class="light">{{ 'shipmentEdit.statusHistory.sourceCp'|t('shipments') }}</span>
-								{% endif %}
-							</td>
-							<td>
-								{% if entry.date %}
-									{{ entry.date|datetime('short') }}
-								{% else %}
-									<span class="light">-</span>
-								{% endif %}
-							</td>
-						</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		{% else %}
-			<p class="light">{{ 'shipmentEdit.statusHistory.none'|t('shipments') }}</p>
-		{% endif %}
-	</div>
-
 	{# Custom field tabs #}
 	{% for layoutTab in customFieldTabs %}
 		<div id="{{ layoutTab.getId() }}" class="hidden">
@@ -503,5 +335,5 @@
 	{{ parent() }}
 	{# Delivery actions submit independently of the shipment's full-page form. #}
 	{% from 'shipments/_cp/shipment/_delivery' import actionForms %}
-	{{ actionForms(shipment, deliveryTab.deliveries) }}
+	{{ actionForms(shipment, deliveryContext.activeDelivery) }}
 {% endblock %}

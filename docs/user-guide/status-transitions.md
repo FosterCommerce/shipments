@@ -23,11 +23,11 @@ A typical flow, not a required one. Your store decides what each status means an
 
 **From the shipment edit page** (`/admin/shipments/shipments/<id>`):
 
-Pick a new value in **Status**. Add an optional **Status change note** (saved on the history row). Save.
+Pick a new value in **Status**. Add an optional note in the field under it (saved on the history row). Save.
 
 **From the order's Shipments tab:**
 
-Click **Manage shipment** on the shipment card.
+Click the shipment's reference on the order's Shipments tab.
 
 **Many shipments at once:**
 
@@ -57,7 +57,7 @@ While a shipment on a completed order has a locking status, the order's line ite
 
 `new` and `cancelled` never lock an order. See [Configure](../installation.md#configure) for the default.
 
-The locking shipment's own line items can't change either. Its **Line items** tab is read-only and says **Line items can’t change while this shipment is Fulfilled.**
+The locking shipment's own line items can't change either. Its quantities are read-only, and the package's **Line items** heading shows a **Locked** tag.
 
 ## What the order's status does to shipments
 
@@ -69,11 +69,11 @@ Emails bound to the `cancelled` transition send when this runs, and emails bound
 
 ## Derived ship date
 
-The plugin doesn't store a "shipped" timestamp. `dateShipped` is read from the status history: the latest time the shipment was set to `shipped`, and only while it is Shipped. `dateScheduledShip` is separate, the **Pickup Date** you set on the shipment's **Delivery** tab when a delivery provider is enabled; it is not transition-driven.
+The plugin doesn't store a "shipped" timestamp. `dateShipped` is read from the status history: the latest time the shipment was set to `shipped`, and only while it is Shipped. `dateScheduledShip` is separate, the **Pickup date** you set in the shipment's **Rates** section when a delivery provider is enabled; it is not transition-driven.
 
 ## History
 
-Every status change is recorded. Open the **Status history** tab on the shipment edit page to see them, newest first. Each entry shows:
+Every status change is recorded. Open the shipment page's **History** tab to see them, newest first. Each entry shows:
 
 - What the status was before and what it is now.
 - Who made the change (blank for webhooks and background jobs).
@@ -88,10 +88,9 @@ Admins attach any email to any status-change trigger under **Shipments -> Settin
 
 To change a status without emailing the customer, tick **Suppress emails** on the shipment edit page or in the **Set status** bulk action. This also skips Commerce's order status email if the order moves to Shipped.
 
-## Canceled vs disabled vs deleted
+## Canceled vs deleted
 
 - **`cancelled` status**: the shipment exists and is visible, but won't ship. Its quantity returns to the pool, so another shipment can claim the same line items.
-- **Disabled**: the shipment is paused. Quantity returns to the pool. Re-enabling checks the math.
 - **Deleted / trashed**: hidden from normal views. Quantity returns to the pool. Restore checks the math.
 
-Pick by intent: cancel means "this won't ship and I want the record," disable means "pause this for now," delete means "this was a mistake."
+Pick by intent: cancel means "this won't ship and I want the record," delete means "this was a mistake."

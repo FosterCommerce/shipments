@@ -10,11 +10,10 @@ If you install the plugin on a store with existing orders, the page is empty at 
 
 ## Under-allocated orders
 
-Completed tracked orders whose enabled shipments don't cover every shippable line item.
+Completed tracked orders whose shipments don't cover every shippable line item.
 
 Shows up when:
 
-- An admin disabled a shipment without creating a replacement.
 - An admin trashed a shipment and didn't re-stage the quantity.
 - Auto-creation was off when the order completed and nobody staged it by hand.
 - A rules-engine run produced partial coverage (rare; the fallback rule claims whatever's left, but a custom rule could miss).

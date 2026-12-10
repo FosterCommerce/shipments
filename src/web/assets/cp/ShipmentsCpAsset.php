@@ -39,6 +39,7 @@ class ShipmentsCpAsset extends AssetBundle
 				'delivery.couldNotSaveMethod',
 				'delivery.responseCopied',
 				'delivery.couldNotCopyResponse',
+				'delivery.bookWith',
 				'settings.integrations.shippingSource',
 				'settings.integrations.sourceService',
 				'settings.integrations.integrationService',
@@ -49,15 +50,15 @@ class ShipmentsCpAsset extends AssetBundle
 				'settings.integrations.unavailable',
 
 				'error.couldNotRestoreShipments',
-				'error.couldNotSaveLineItems',
 				'error.couldNotSaveShipments',
 				'error.couldNotUpdateOrder',
 				'shipmentEdit.deleteConfirmWithReference',
 				'error.deleteFailed',
-				'shipmentEdit.lineItems.lineItem',
-				'orderTab.staging.qtyInGroup',
-				'orderTab.staging.remaining',
 				'orderTab.staging.removeGroup',
+				'orderTab.staging.ofRemaining',
+				'orderTab.staging.leftToPlace',
+				'orderTab.staging.overPlaced',
+				'orderTab.staging.createCount',
 				'orderTab.requiresShippingOffConfirm',
 			]);
 		}

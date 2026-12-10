@@ -24,7 +24,7 @@ For the full handle list, see the [permissions reference](../reference/permissio
 
 ### Pushing
 
-**Push shipments to integrations**, use the **Push to {integration}** button in the sidebar of the shipment edit page. Queues a push job for that shipment against the chosen integration.
+**Push shipments to integrations**, use the **Push** button under the integration's name in the shipment edit page's sidebar. Queues a push job for that shipment against the chosen integration.
 
 ### Managing integrations
 
@@ -78,6 +78,6 @@ Manage integrations, Manage emails, and Manage settings are independent. You can
 
 ## Auditing who did what
 
-Every status change records the user who made it (empty for background jobs and webhook ingestors). Open the shipment's **Status history** tab to see the user, the source integration, and the raw code the integration sent for each change.
+Every status change records the user who made it (empty for background jobs and webhook ingestors). Open the shipment's **History** tab to see the user, the source integration, and the raw code the integration sent for each change.
 
 For other actions (creating, deleting, editing tracking / carrier / notes), Craft's built-in element change log covers it. Open the shipment edit page and click the **Drafts** / revision history icon in the top bar.

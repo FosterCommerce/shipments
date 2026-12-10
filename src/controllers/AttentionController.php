@@ -14,7 +14,7 @@ use fostercommerce\shipments\queue\jobs\RecomputeAllocationJob;
 use yii\web\Response;
 
 /**
- * Lists completed orders whose enabled shipments don't cover the full line-item pool, paged so a
+ * Lists completed orders whose shipments don't cover the full line-item pool, paged so a
  * large backlog doesn't hydrate every Commerce order at once.
  */
 class AttentionController extends Controller

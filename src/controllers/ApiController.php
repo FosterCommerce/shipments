@@ -143,7 +143,6 @@ class ApiController extends Controller
 			] : null,
 			'fulfillmentNotes' => $shipment->fulfillmentNotes,
 			'shippingNotes' => $shipment->shippingNotes,
-			'enabled' => $shipment->enabled,
 			'fields' => $shipment->getSerializedFieldValues(),
 		];
 	}

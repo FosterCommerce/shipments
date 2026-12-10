@@ -148,7 +148,7 @@ class TrackedOrders extends Component
 	}
 
 	/**
-	 * Move the order to the configured status once every enabled shipment is shipped.
+	 * Move the order to the configured status once every shipment is shipped.
 	 *
 	 * One-way: `orderStatusAdvancedAt` stamps it so later manual changes are left alone.
 	 */
@@ -169,16 +169,13 @@ class TrackedOrders extends Component
 			return;
 		}
 
-		$enabledShipments = array_filter(
-			$plugin->getShipments()->findByOrderId($order->id),
-			static fn (Shipment $shipment): bool => $shipment->enabled,
-		);
-		if ($enabledShipments === []) {
+		$shipments = $plugin->getShipments()->findByOrderId($order->id);
+		if ($shipments === []) {
 			return;
 		}
 
-		foreach ($enabledShipments as $enabledShipment) {
-			if (! $enabledShipment->getStatusEnum()->advancesOrder()) {
+		foreach ($shipments as $shipment) {
+			if (! $shipment->getStatusEnum()->advancesOrder()) {
 				return;
 			}
 		}

@@ -22,24 +22,12 @@
 
 {% set tabs = {
 	shipmentDetails: {
-		label: 'nav.details'|t('shipments'),
+		label: 'shipmentEdit.tab.shipment'|t('shipments'),
 		url: '#shipment-details'
 	},
-	delivery: {
-		label: 'delivery.delivery'|t('shipments'),
-		url: '#delivery'
-	},
-	lineItems: {
-		label: 'shipmentEdit.lineItems.heading'|t('shipments'),
-		url: '#line-items'
-	},
-	integrationReferences: {
-		label: 'shipmentEdit.references.heading'|t('shipments'),
-		url: '#integration-references'
-	},
-	statusHistory: {
-		label: 'shipmentEdit.statusHistory.heading'|t('shipments'),
-		url: '#status-history'
+	history: {
+		label: 'shipmentEdit.tab.history'|t('shipments'),
+		url: '#history'
 	},
 } %}
 {% for layoutTab in customFieldTabs %}

@@ -55,7 +55,7 @@ Disabling an integration stops outbound pushes and rejects inbound webhooks. Exi
 
 ## Using shipments
 
-On a completed order, a **Shipments** tab shows the shipments (once any exist) and a form for creating new ones from unallocated line items. Each shipment has its own edit page: tracking number, carrier, service, notes, integration references, a status-history log, and, when a delivery provider is enabled, a pickup date.
+On a completed order, a **Shipments** tab shows the shipments (once any exist) and a form for creating new ones from unallocated line items. Each shipment has its own page: a **Shipment** tab with the status, line items, shipping (rates and labels with a delivery provider, or tracking) and notes, and a **History** tab with status changes and integration references.
 
 Shipments soft-delete. Removing a shipment from an order returns its line items to the unallocated pool.
 
@@ -66,3 +66,9 @@ Shipments soft-delete. Removing a shipment from an order returns its line items 
 ```
 
 Rebuilds shipments for one order from the rules engine. Use after changing grouping settings.
+
+```sh
+./craft shipments/shipments/reindex
+```
+
+Re-indexes every shipment for search, including its order's shipping address and method. Run it after updating to this version, and after changing a completed order's shipping address, since saving the order leaves its shipments' search keywords unchanged.

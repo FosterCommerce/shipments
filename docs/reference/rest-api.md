@@ -71,7 +71,6 @@ All fields optional. `null` or omitted means "don't touch."
     "service": "Ground",
     "fulfillmentNotes": null,
     "shippingNotes": null,
-    "enabled": true,
     "fields": {}
   }
 }

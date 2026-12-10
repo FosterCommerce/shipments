@@ -1,7 +1,7 @@
 {% if selectedQuote and selectedQuote.metadata.packages is defined %}
-	<hr>
-	<h2>{{ 'delivery.preparedPackages'|t('shipments') }}</h2>
-	<table class="data fullwidth">
+	<h3>{{ 'delivery.preparedPackages'|t('shipments') }}</h3>
+	<div class="shipments-card">
+	<table class="data fullwidth shipments-card-line-items">
 		<thead>
 			<tr>
 				<th>{{ 'delivery.package'|t('shipments') }}</th>
@@ -12,24 +12,19 @@
 		<tbody>
 			{% for package in selectedQuote.metadata.packages %}
 				<tr>
-					<td>{{ package.reference ?? package.name ?? loop.index }}</td>
+					<td>
+						{{ package.reference ?? package.name ?? loop.index }}
+						{% if package.items is defined %}
+							<div class="light smalltext">{% for item in package.items %}{{ item.description }} × {{ item.quantity }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+						{% endif %}
+					</td>
 					<td>{{ package.length }} × {{ package.width }} × {{ package.height }} {{ package.dimensionUnit ?? '' }}</td>
 					<td>{{ package.weight }} {{ package.weightUnit ?? '' }}</td>
 				</tr>
-				{% if package.items is defined %}
-					<tr>
-						<td colspan="3">
-							<ul class="bullets shipment-package-items">
-								{% for item in package.items %}
-									<li>{{ item.description }} × {{ item.quantity }}</li>
-								{% endfor %}
-							</ul>
-						</td>
-					</tr>
-				{% endif %}
 			{% endfor %}
 		</tbody>
 	</table>
+	</div>
 {% endif %}
 {% if selectedQuote and selectedQuote.metadata.handlingUnits is defined %}
 	<h3>{{ 'delivery.preparedFreight'|t('shipments') }}</h3>

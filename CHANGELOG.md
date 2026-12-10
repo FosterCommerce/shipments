@@ -7,6 +7,9 @@
 > [!WARNING]
 > After updating, run `craft up` locally and commit the removed `config/project/shipments/emails` files.
 
+> [!TIP]
+> Shipments are now searchable by shipping address and shipping method. To index existing shipments, run `craft shipments/shipments/reindex`.
+
 ### Added
 - Added a body editor and variables to shipment emails, including the order's own fields.
 - Added a “Preview” tab to shipment emails, with a test send.
@@ -14,6 +17,8 @@
 - An email without a template path renders its body in Craft's HTML email template, as Craft's own messages do.
 - Added `Emails::EVENT_BEFORE_SEND_EMAIL`, which can change a shipment email's recipients or content, or skip it.
 - Added `Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS`, for changing a Customer email's recipients.
+- Added the `shipments/shipments/reindex` console command, which re-indexes every shipment for search.
+- Added the `cp.shipments.delivery.header` template hook, for markup in a carrier label's package header.
 - Added a “Shipments -> Emails” nav item for people who can manage emails but not the plugin's other settings.
 - Added each line item's options under its description on the order's Shipments tab, the shipment edit page and its Delivery tab, so lines that share a description can be told apart.
 - Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items.
@@ -26,7 +31,7 @@
 - Added “Pickup Date” to the shipment's Delivery tab.
 - Added “Shipping charged” to the shipment edit page.
 - Added `Shipping::EVENT_DEFINE_QUOTE_PRICE` and `Shipping::EVENT_DEFINE_QUOTE_FINGERPRINT` events.
-- Added template hooks to the shipment's Delivery tab.
+- Added template hooks to the shipment page, including `cp.shipments.shipment.address` under the shipping address.
 - Added a `postie-packing` grouping source, available when Verbb Postie is installed. Creates one shipment for each box packed by Postie, or one shipment for the whole order if no packing data is available.
 
 - First-class `Shipment` element with its own status sources, element index, bulk actions, field layouts, and GraphQL type.
@@ -47,6 +52,14 @@
 - `orderStatusesToIgnore` plugin setting (UI: **Order statuses to ignore**). Orders whose Commerce status is in this list are auto-untracked on status change. Existing shipments are left intact. Adding a handle to the setting runs a one-time retroactive sweep of orders currently in that status.
 
 ### Changed
+- The order's Shipments tab is more compact. Each shipment's reference links to it, and its line items show the SKU and options on one line.
+- An order's shipments show faded while “Order requires shipping” is off.
+- The shipment page has two tabs. **Shipment** shows the shipment as one package, then its rates; **History** shows status changes and integration references. The Delivery, Line items, Integration references and Status history tabs are gone.
+- The status, shipping address and notes are in the shipment page's sidebar.
+- An order's Shipments tab shows ⚠️ in place of 🚚 while it has items on no shipment.
+- The shipment page's “Create delivery” button reads “Book with {carrier}”, naming the selected rate's carrier.
+- Suppress emails and the status change note show only after the status changes, and Suppress emails only when the new status sends an email.
+- A shipment's package shows its carrier, tracking and date in its header, the same for typed-in tracking, integrations and carrier labels, then each label package and the line items. Its actions (Enter tracking details, Void, Retrieve documents) are in a menu. Earlier voided and failed carrier requests are collapsed under it.
 - Shipments now stores emails in each environment's database instead of project config.
 - An email's HTML template path is now optional.
 - Only admins can now add or change Twig in an email's subject and recipients, or environment variables in its recipients.
@@ -61,6 +74,8 @@
 - Status history records the source integration handle and the external code it sent on every transition, with batched user/integration lookups to avoid N+1s.
 
 ### Removed
+- Removed disabling shipments. Delete a shipment instead. Updating moves shipments that are disabled to the trash, where they can be restored from the order's Shipments tab.
+- Removed `enabled` from the shipments API and the fulfillment CSV export.
 - Removed `Emails::CONFIG_EMAILS_KEY`, `Emails::handleChangedEmail()`, `Emails::handleDeletedEmail()` and `models\Email::getConfig()`.
 
 ### Fixed

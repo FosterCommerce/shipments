@@ -59,7 +59,6 @@ class Fulfillment extends ElementExporter
 			'dateScheduledShip' => $shipment->dateScheduledShip?->format('c'),
 			'dateShipped' => $shipment->getDateShipped()?->format('c'),
 			'dateCreated' => $shipment->dateCreated?->format('c'),
-			'enabled' => $shipment->enabled ? 'yes' : 'no',
 			'fulfillmentNotes' => $shipment->fulfillmentNotes,
 			'shippingNotes' => $shipment->shippingNotes,
 		];

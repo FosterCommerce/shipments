@@ -288,7 +288,7 @@ Event::on(
 );
 ```
 
-For a CP-initiated push, the **Push to {integration}** button in the sidebar of each shipment's edit page queues the same job for that shipment + integration.
+For a CP-initiated push, the integration's **Push** button in each shipment's edit page sidebar queues the same job for that shipment + integration.
 
 ## Exports
 

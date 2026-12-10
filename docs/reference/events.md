@@ -370,7 +370,7 @@ With `shipOnDelivery` on (the default), voiding a shipment's last active deliver
 
 ## `Shipping::EVENT_DEFINE_QUOTE_PRICE`
 
-**Fires:** in `Shipping::getQuotePrice()`, when the **Delivery** tab lists a quote's price.
+**Fires:** in `Shipping::getQuotePrice()`, when the shipment page's **Rates** list shows a quote's price.
 
 **Payload:** `DefineQuotePriceEvent`
 

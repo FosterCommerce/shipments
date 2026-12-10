@@ -1,0 +1,337 @@
+{% import '_includes/forms' as forms %}
+
+{#
+	@var deliveries list<\fostercommerce\shipments\models\Delivery>
+	@var activeDelivery \fostercommerce\shipments\models\Delivery|null
+	@var lineItemsLocked bool
+	@var unallocatedPool array<int, int>
+	@var orderLineItemsById array<int, \craft\commerce\models\LineItem>
+	@var measurementSettings \craft\commerce\models\Settings
+#}
+
+{% set canEdit = currentUser.can(constant('fostercommerce\\shipments\\Plugin::PERMISSION_EDIT')) %}
+{% set canCreate = currentUser.can(constant('fostercommerce\\shipments\\Plugin::PERMISSION_CREATE_DELIVERY')) %}
+{% set canVoid = currentUser.can(constant('fostercommerce\\shipments\\Plugin::PERMISSION_VOID_DELIVERY')) %}
+{% set canDownload = currentUser.can(constant('fostercommerce\\shipments\\Plugin::PERMISSION_DOWNLOAD_DOCUMENTS')) %}
+{% set delivery = activeDelivery %}
+{# The latest request if it failed, so its error shows until a retry #}
+{% set failedDelivery = not delivery and deliveries|length and (deliveries|first).status == 'failed' ? deliveries|first : null %}
+{% set hasManualTracking = shipment.trackingNumber or shipment.carrier or shipment.service or shipment.trackingUrl or shipment.transitDays %}
+{% set canEditTracking = canEdit and not delivery and not shipment.trashed %}
+{# A carrier label locks the package's contents #}
+{% set lineItemsEditable = not shipment.trashed and not lineItemsLocked and not delivery %}
+{% set itemLimit = 8 %}
+{% set packageLimit = 4 %}
+
+{# Header menu: a label's actions, or the hand-entered tracking fields #}
+{% set menuItems = [] %}
+{% if delivery %}
+	{% if canCreate and delivery.status in ['pending', 'uncertain', 'processing'] and delivery.externalId %}
+		{% set menuItems = menuItems|merge([{ label: 'delivery.retrieveDeliveryDocuments'|t('shipments'), action: 'shipments/deliveries/refresh-delivery', params: { deliveryId: delivery.id } }]) %}
+	{% endif %}
+	{% if delivery.metadata.response is defined %}
+		{% set menuItems = menuItems|merge([{ label: 'delivery.copyResponse'|t('shipments'), attributes: { class: ['shipment-copy-response'], data: { response: delivery.responseJson } } }]) %}
+	{% endif %}
+	{% if canVoid and delivery.status in ['pending', 'created', 'voiding', 'void_uncertain'] and delivery.externalId %}
+		{% set menuItems = menuItems|merge([{ label: 'delivery.voidCarrierDelivery'|t('shipments'), action: 'shipments/deliveries/void', params: { deliveryId: delivery.id }, confirm: 'delivery.confirmVoid'|t('shipments'), destructive: true }]) %}
+	{% endif %}
+	{% if canVoid and delivery.canMarkVoided %}
+		{% set menuItems = menuItems|merge([{ label: 'delivery.markVoidedManually'|t('shipments'), action: 'shipments/deliveries/mark-voided', params: { deliveryId: delivery.id }, confirm: 'delivery.confirmMarkVoided'|t('shipments'), destructive: true }]) %}
+	{% endif %}
+{% elseif canEditTracking %}
+	{% if failedDelivery and failedDelivery.metadata.response is defined %}
+		{% set menuItems = [{ label: 'delivery.copyResponse'|t('shipments'), attributes: { class: ['shipment-copy-response'], data: { response: failedDelivery.responseJson } } }] %}
+	{% endif %}
+	{% set menuItems = menuItems|merge([{ label: (hasManualTracking ? 'shipmentEdit.tracking.editTracking' : 'shipmentEdit.tracking.enterDetails')|t('shipments'), attributes: { class: ['shipments-show-manual-tracking'] } }]) %}
+{% endif %}
+
+{# Footer facts; the item rows add up the weight #}
+{% set unitCount = shipment.lineItems|reduce((sum, shipmentLineItem) => sum + shipmentLineItem.qty, 0) %}
+{% set totalWeight = 0 %}
+{% set hasMissingWeight = false %}
+{% set transitDays = delivery ? delivery.transitDays : shipment.transitDays %}
+{# Freight's tracking number is its BOL, so the header names it and the footer skips it #}
+{% set footerReferences = delivery ? delivery.references|filter(reference => reference.type not in ['package', 'master']) : [] %}
+{% set externalIdReference = footerReferences|filter(reference => reference.number == delivery.externalId)|first %}
+{% set footerReferences = footerReferences|filter(reference => reference.number != delivery.externalId) %}
+
+{# Each package's label files; the header shows a single package's #}
+{% set packageRows = [] %}
+{% set headerDocumentActions = '' %}
+{% if delivery and canDownload %}
+	{% set documentGroups = delivery.documentGroups %}
+	{% for group in documentGroups %}
+		{% set groupActions %}
+			{% for document in group.documents %}
+				<a class="shipments-package-document" href="{{ document.asset.cpEditUrl }}" target="_blank" rel="noopener">{{ (document.type ? document.type.label() : document.asset.filename) ~ (document.extension ? ' · ' ~ document.extension|upper : '') }}</a>
+				{% set documentActions %}{% hook 'shipments.delivery.document-actions' %}{% endset %}
+				{% if documentActions|trim %}
+					{{ documentActions|raw }}
+				{% else %}
+					<a class="btn small" href="{{ actionUrl('shipments/deliveries/download-document', { deliveryId: delivery.id, assetId: document.asset.id }) }}">{{ 'delivery.download'|t('shipments') }}</a>
+					{% if document.browserPrintable %}<a class="btn small" href="{{ actionUrl('shipments/deliveries/download-document', { deliveryId: delivery.id, assetId: document.asset.id, inline: 1 }) }}" target="_blank" rel="noopener">{{ 'delivery.print'|t('shipments') }}</a>{% endif %}
+				{% endif %}
+			{% endfor %}
+		{% endset %}
+		{% if documentGroups|length == 1 %}
+			{% set headerDocumentActions = groupActions %}
+		{% else %}
+			{% set packageRow %}
+				<div class="shipments-package-row">
+					{{ svg('@fostercommerce/shipments/icons/package.svg')|attr({ class: 'shipments-package-icon' }) }}
+					<div class="shipments-package-row-main">
+						<div class="shipments-card-item-name">
+							{{ group.trackingNumber ? 'delivery.packageNumber'|t('shipments', { number: group.sequenceNumber ?? loop.index }) : 'delivery.documentAssets'|t('shipments') }}
+							{% if group.trackingNumber %}
+								·
+								{% if group.trackingNumber == delivery.externalId and delivery.trackingUrl %}
+									<a href="{{ delivery.trackingUrl }}" target="_blank" rel="noopener" class="shipments-package-tracking">{{ group.trackingNumber }}</a>
+								{% else %}
+									<span class="shipments-package-tracking">{{ group.trackingNumber }}</span>
+								{% endif %}
+							{% endif %}
+						</div>
+					</div>
+					<div class="shipments-package-row-end">{{ groupActions }}</div>
+				</div>
+			{% endset %}
+			{% set packageRows = packageRows|merge([packageRow]) %}
+		{% endif %}
+	{% endfor %}
+{% endif %}
+
+{# Item rows, then quantity inputs for the order's unplaced items #}
+{% set itemRows = [] %}
+{% for shipmentLineItem in shipment.lineItems %}
+	{% set orderLineItem = orderLineItemsById[shipmentLineItem.lineItemId] ?? null %}
+	{% if orderLineItem and orderLineItem.weight > 0 %}
+		{% set totalWeight = totalWeight + orderLineItem.weight * shipmentLineItem.qty %}
+	{% else %}
+		{% set hasMissingWeight = true %}
+	{% endif %}
+	{% set availableQty = shipmentLineItem.qty + (unallocatedPool[shipmentLineItem.lineItemId] ?? 0) %}
+	{% set itemRow %}
+		<div class="shipments-package-row" data-line-item-id="{{ shipmentLineItem.lineItemId }}">
+			<div class="shipments-package-row-main">
+				{% if orderLineItem %}
+					{% include 'shipments/_includes/line-item-cell' with { lineItem: orderLineItem } only %}
+					{% if orderLineItem.length > 0 and orderLineItem.width > 0 and orderLineItem.height > 0 %}
+						<div class="smalltext light">{{ orderLineItem.length|number }} × {{ orderLineItem.width|number }} × {{ orderLineItem.height|number }} {{ measurementSettings.dimensionUnits }}</div>
+					{% endif %}
+				{% else %}
+					<code>#{{ shipmentLineItem.lineItemId }}</code>
+					<div class="light smalltext">{{ 'shipmentEdit.lineItems.noLongerOnOrder'|t('shipments') }}</div>
+				{% endif %}
+			</div>
+			<div class="shipments-package-row-end">
+				{% if lineItemsEditable %}
+					<input type="number" class="text shipments-line-item-qty" min="0" max="{{ availableQty }}" step="1"
+						name="lineItems[{{ shipmentLineItem.lineItemId }}]" value="{{ shipmentLineItem.qty }}"
+						data-line-item-id="{{ shipmentLineItem.lineItemId }}"
+						aria-label="{{ 'orderTab.staging.qtyFor'|t('shipments', { item: orderLineItem ? (orderLineItem.description ?: orderLineItem.sku) : shipmentLineItem.lineItemId }) }}">
+					<span class="light">{{ 'orderTab.staging.ofRemaining'|t('shipments', { count: availableQty }) }}</span>
+				{% else %}
+					× {{ shipmentLineItem.qty }}
+				{% endif %}
+				{% if orderLineItem and orderLineItem.weight > 0 %}
+					<div class="smalltext light">{{ (orderLineItem.weight * shipmentLineItem.qty)|number }} {{ measurementSettings.weightUnits }}</div>
+				{% endif %}
+			</div>
+		</div>
+	{% endset %}
+	{% set itemRows = itemRows|merge([itemRow]) %}
+{% endfor %}
+{% if lineItemsEditable %}
+	{% set shipmentLineItemIds = shipment.lineItems|column('lineItemId') %}
+	{% for orderLineItem in order.getLineItems() %}
+		{% set unallocatedQty = unallocatedPool[orderLineItem.id] ?? 0 %}
+		{% if unallocatedQty > 0 and orderLineItem.id not in shipmentLineItemIds %}
+			{% set itemRow %}
+				<div class="shipments-package-row shipments-unallocated-row" data-line-item-id="{{ orderLineItem.id }}">
+					<div class="shipments-package-row-main">
+						{% include 'shipments/_includes/line-item-cell' with { lineItem: orderLineItem } only %}
+						<div class="light smalltext">{{ 'shipmentEdit.lineItems.unallocated'|t('shipments') }}</div>
+					</div>
+					<div class="shipments-package-row-end">
+						<input type="number" class="text shipments-line-item-qty" min="0" max="{{ unallocatedQty }}" step="1"
+							name="lineItems[{{ orderLineItem.id }}]" value="0"
+							data-line-item-id="{{ orderLineItem.id }}"
+							aria-label="{{ 'orderTab.staging.qtyFor'|t('shipments', { item: orderLineItem.description ?: orderLineItem.sku }) }}">
+						<span class="light">{{ 'orderTab.staging.ofRemaining'|t('shipments', { count: unallocatedQty }) }}</span>
+					</div>
+				</div>
+			{% endset %}
+			{% set itemRows = itemRows|merge([itemRow]) %}
+		{% endif %}
+	{% endfor %}
+{% endif %}
+
+{% macro rowList(rows, limit, showAllLabel) %}
+	{% set shownCount = rows|length > limit + 2 ? limit : rows|length %}
+	{% for row in rows|slice(0, shownCount) %}{{ row }}{% endfor %}
+	{# Collapses only when it hides 3+ rows, since a link for one or two takes their space #}
+	{% if rows|length > limit + 2 %}
+		<div class="hidden shipments-package-overflow">
+			{% for row in rows|slice(limit) %}{{ row }}{% endfor %}
+		</div>
+		<button type="button" class="shipments-package-show-all" data-show-fewer="{{ 'shipmentEdit.package.showFewer'|t('shipments') }}">{{ showAllLabel }}</button>
+	{% endif %}
+{% endmacro %}
+
+<div class="shipments-card shipments-package{{ shipment.status == 'cancelled' ? ' shipments-package-cancelled' }}" id="shipments-line-items-editor" data-shipment-id="{{ shipment.id }}">
+	<div class="shipments-card-header shipments-package-header">
+		<div class="shipments-card-title">
+			{{ svg('@fostercommerce/shipments/icons/package.svg')|attr({ class: 'shipments-package-icon' }) }}
+			{% if delivery %}
+				{# Created is the usual state, so the status shows only otherwise #}
+				{% if delivery.status != 'created' %}{{ delivery.statusHtml|raw }}{% endif %}
+				<span class="shipments-card-label">{{ (delivery.requestData.quote.name ?? null) ?: [delivery.carrier, delivery.service]|filter|join(' · ') ?: 'delivery.delivery'|t('shipments') }}</span>
+				{# With 2+ packages, the matching package row has the tracking link #}
+				{% if delivery.externalId and not packageRows|length %}
+					{% set externalIdLabel = externalIdReference ? externalIdReference.type|upper ~ ' ' ~ delivery.externalId : delivery.externalId %}
+					{% if delivery.trackingUrl %}
+						<a href="{{ delivery.trackingUrl }}" target="_blank" rel="noopener" class="shipments-package-tracking">{{ externalIdLabel }}</a>
+					{% else %}
+						<span class="shipments-package-tracking">{{ externalIdLabel }}</span>
+					{% endif %}
+				{% endif %}
+				{% if delivery.dateCreated %}<span class="light">{{ delivery.dateCreated|datetime('short') }}</span>{% endif %}
+			{% elseif hasManualTracking %}
+				{# A service that already names its carrier, such as "USPS Ground Advantage", stands alone #}
+				{% set carrierAndService = shipment.carrier and shipment.service starts with shipment.carrier ? shipment.service : [shipment.carrier, shipment.service]|filter|join(' · ') %}
+				{% if carrierAndService %}<span class="shipments-card-label">{{ carrierAndService }}</span>{% endif %}
+				{% if shipment.trackingNumber %}
+					{% if shipment.trackingUrl %}
+						<a href="{{ shipment.trackingUrl }}" target="_blank" rel="noopener" class="shipments-package-tracking">{{ shipment.trackingNumber }}</a>
+					{% else %}
+						<span class="shipments-package-tracking">{{ shipment.trackingNumber }}</span>
+					{% endif %}
+				{% endif %}
+				{% if shipment.dateShipped %}<span class="light">{{ shipment.dateShipped|datetime('short') }}</span>{% endif %}
+			{% else %}
+				<span class="shipments-card-label">{{ (shipment.status == 'shipped' ? 'shipmentEdit.tracking.shippedWithout' : 'shipmentEdit.tracking.notShipped')|t('shipments') }}</span>
+			{% endif %}
+		</div>
+		<div class="shipments-package-header-actions">
+			{% if delivery and canDownload %}{% hook 'cp.shipments.delivery.header' %}{% endif %}
+			{{ headerDocumentActions }}
+			{{ disclosureMenu(menuItems, { hiddenLabel: 'common.actions'|t('shipments'), buttonAttributes: { class: ['action-btn'] } }) }}
+		</div>
+	</div>
+
+	{# The latest request's errors and warnings #}
+	{% set problemDelivery = delivery ?? failedDelivery %}
+	{% if problemDelivery %}
+		{% set problemHtml %}
+			{% if problemDelivery.lastError %}<p>{{ problemDelivery.lastError }}</p>{% endif %}
+			{% for warning in problemDelivery.metadata.warnings ?? [] %}<p>{{ warning }}</p>{% endfor %}
+			{% if problemDelivery.status == 'uncertain' %}<p>{{ 'delivery.carrierMayHaveAcceptedThisDelivery'|t('shipments') }}</p>{% endif %}
+			{% if canCreate and problemDelivery.status in ['pending', 'processing', 'uncertain'] and not problemDelivery.trackingNumber and not problemDelivery.references|length and not problemDelivery.documents|length %}
+				<details>
+					<summary>{{ 'delivery.recordCarrierReview'|t('shipments') }}</summary>
+					<div class="field">
+						<input type="checkbox" class="checkbox" id="confirm-no-delivery-{{ problemDelivery.id }}" name="confirmNoDelivery" value="1" form="shipment-delivery-acknowledge-failed-{{ problemDelivery.id }}">
+						<label for="confirm-no-delivery-{{ problemDelivery.id }}">{{ 'delivery.carrierHasConfirmedThatNoDeliveryWasCreated'|t('shipments') }}</label>
+					</div>
+					{{ forms.textareaField({
+						label: 'delivery.reviewNotes'|t('shipments'),
+						id: 'delivery-review-notes-' ~ problemDelivery.id,
+						name: 'note',
+						rows: 2,
+						required: true,
+						inputAttributes: { form: 'shipment-delivery-acknowledge-failed-' ~ problemDelivery.id },
+					}) }}
+					<button type="submit" class="btn" form="shipment-delivery-acknowledge-failed-{{ problemDelivery.id }}">{{ 'delivery.recordAsNotCreated'|t('shipments') }}</button>
+				</details>
+			{% endif %}
+		{% endset %}
+		{% if problemHtml|trim %}
+			<div class="shipments-package-problem{{ problemDelivery.status == 'failed' ? ' error' : ' warning' }}" role="status">{{ problemHtml }}</div>
+		{% endif %}
+	{% endif %}
+
+	{% if canEditTracking %}
+		<div id="shipments-manual-tracking" class="hidden shipments-package-tracking-fields">
+			{{ forms.textField({ label: 'shipmentEdit.tracking.carrier'|t('shipments'), id: 'carrier', name: 'carrier', class: 'fullwidth', value: shipment.carrier }) }}
+			{{ forms.textField({ label: 'shipmentEdit.tracking.service'|t('shipments'), id: 'service', name: 'service', class: 'fullwidth', value: shipment.service }) }}
+			{{ forms.textField({ label: 'shipmentEdit.tracking.number'|t('shipments'), id: 'trackingNumber', name: 'trackingNumber', class: 'fullwidth', value: shipment.trackingNumber }) }}
+			{{ forms.textField({ label: 'shipmentEdit.tracking.url'|t('shipments'), id: 'trackingUrl', name: 'trackingUrl', class: 'fullwidth ltr', value: shipment.trackingUrl }) }}
+			{{ forms.textField({ label: 'shipmentEdit.transitDays'|t('shipments'), id: 'transitDays', name: 'transitDays', type: 'number', min: 0, step: 1, size: 5, value: shipment.transitDays, errors: shipment.getErrors('transitDays') }) }}
+		</div>
+	{% endif %}
+
+	{% if packageRows|length %}
+		<div class="shipments-package-subheading">{{ 'delivery.packages'|t('shipments') }}</div>
+		{{ _self.rowList(packageRows, packageLimit, 'shipmentEdit.package.showAllPackages'|t('shipments', { count: packageRows|length })) }}
+	{% endif %}
+	{# Shipped is the usual locked state, so only an earlier locking status gets the tag #}
+	{% set showLockedTag = lineItemsLocked and shipment.status != 'shipped' %}
+	{% if packageRows|length or showLockedTag %}
+		<div class="shipments-package-subheading">
+			{{ 'shipmentEdit.lineItems.heading'|t('shipments') }}
+			{% if showLockedTag %}
+				<span class="shipments-package-locked">{{ 'shipmentEdit.lineItems.locked'|t('shipments') }}</span>
+				<span class="info">{{ 'shipmentEdit.lineItems.lockedInFulfillment'|t('shipments', { status: shipment.statusEnum.label() }) }}</span>
+			{% endif %}
+		</div>
+	{% endif %}
+	{% if shipment.trashed %}
+		<p class="shipments-package-note">{{ 'shipmentEdit.lineItems.readOnlyNote'|t('shipments') }}</p>
+	{% endif %}
+	{{ _self.rowList(itemRows, itemLimit, 'shipmentEdit.package.showAllItems'|t('shipments', { count: itemRows|length })) }}
+
+	{% if delivery %}
+		{% set deliveryHookHtml %}{% hook 'cp.shipments.delivery' %}{% endset %}
+		{% if deliveryHookHtml|trim %}<div class="shipments-package-note">{{ deliveryHookHtml }}</div>{% endif %}
+	{% endif %}
+
+	<div class="shipments-card-header shipments-package-footer">
+		<span>{{ 'shipmentEdit.package.items'|t('shipments') }} <strong>{{ unitCount }}</strong></span>
+		<span>{{ 'delivery.weight'|t('shipments') }} <strong>{{ hasMissingWeight ? 'delivery.notAvailable'|t('shipments') : totalWeight|number ~ ' ' ~ measurementSettings.weightUnits }}</strong></span>
+		{% if delivery %}
+			<span>{{ 'delivery.recordedCarrierCost'|t('shipments') }} <strong>{{ delivery.formattedCost ?? 'delivery.notConfirmed'|t('shipments') }}</strong></span>
+		{% endif %}
+		{% if delivery and shipment.dateScheduledShip %}
+			<span>{{ 'shipmentEdit.targetShipDate'|t('shipments') }} <strong>{{ shipment.dateScheduledShip|date('short') }}</strong></span>
+		{% endif %}
+		{% if transitDays %}
+			<span>{{ 'shipmentEdit.transitDays'|t('shipments') }} <strong>{{ transitDays }}</strong></span>
+		{% endif %}
+		{% for reference in footerReferences %}
+			<span>{{ reference.type|upper }} <strong>{% if reference.url ?? null %}<a href="{{ reference.url }}" target="_blank" rel="noopener">{{ reference.number }}</a>{% else %}{{ reference.number }}{% endif %}</strong></span>
+		{% endfor %}
+		{# Shown once a quantity changes #}
+		{% if lineItemsEditable %}
+			<button type="button" class="btn small hidden" id="shipments-save-line-items" data-shipment-id="{{ shipment.id }}">{{ 'shipmentEdit.lineItems.save'|t('shipments') }}</button>
+		{% endif %}
+	</div>
+</div>
+
+{# Voided and failed carrier requests, kept for reference #}
+{% set earlierDeliveries = deliveries|filter(earlierDelivery => earlierDelivery.id != (delivery.id ?? null) and earlierDelivery.id != (failedDelivery.id ?? null)) %}
+{% if earlierDeliveries|length %}
+	<details class="shipments-card shipments-earlier-deliveries">
+		<summary class="shipments-card-header">{{ 'delivery.earlierCount'|t('shipments', { count: earlierDeliveries|length }) }}</summary>
+		{% for earlierDelivery in earlierDeliveries %}
+			<div class="shipments-package-row">
+				<div class="shipments-package-row-main">
+					<div class="shipments-card-item-name">
+						{{ (earlierDelivery.requestData.quote.name ?? null) ?: [earlierDelivery.carrier, earlierDelivery.service]|filter|join(' · ') ?: 'delivery.delivery'|t('shipments') }}
+						{% if earlierDelivery.externalId %}· <span class="shipments-package-tracking">{{ earlierDelivery.externalId }}</span>{% endif %}
+					</div>
+					<div class="smalltext light">
+						{{ earlierDelivery.dateCreated|datetime('short') }}
+						{% if earlierDelivery.metadata.manualVoid is defined %} · {{ 'delivery.markedVoidedManually'|t('shipments', { date: earlierDelivery.metadata.manualVoid.at|datetime('short') }) }}{% endif %}
+						{% if earlierDelivery.lastError %} · {{ earlierDelivery.lastError }}{% endif %}
+					</div>
+				</div>
+				<div class="shipments-package-row-end">
+					{{ earlierDelivery.statusHtml|raw }}
+					{% if earlierDelivery.metadata.response is defined %}
+						<button type="button" class="btn small shipment-copy-response" data-response="{{ earlierDelivery.responseJson }}">{{ 'delivery.copyResponse'|t('shipments') }}</button>
+					{% endif %}
+				</div>
+			</div>
+		{% endfor %}
+	</details>
+{% endif %}

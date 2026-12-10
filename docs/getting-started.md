@@ -35,25 +35,25 @@ You now have one shipment.
 The order tab now shows:
 
 - A **NEW** badge (the shipment status) next to the reference.
-- The line items on the shipment, an optional tracking pill, and integration reference pills.
-- **Manage shipment** and **Delete** buttons.
+- The line items on the shipment, each with its quantity, plus any tracking number and integration references.
+- A **Delete** button. The reference links to the shipment's page.
 
 The reference is `{orderReference}-s001`. It's stable, so you can match shipments to outside systems.
 
 ## 5. Change a status
 
-Click **Manage shipment**. The sidebar shows an Enabled lightswitch and creation/update dates. The main area has a single **Status** dropdown (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
+Click the shipment's reference. The **Shipment** tab shows the shipment as one package: carrier and tracking in its header, then its packages and line items. The sidebar has the status, the shipping address and notes. The **History** tab has every status change and the integration references. The **Status** dropdown lists the statuses (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
 
 Try this:
 
-1. Enter `TEST123` in **Tracking number**, `UPS` in **Carrier**, `Ground` in **Service**.
+1. In the package's **⋯** menu, choose **Enter tracking details**. Enter `UPS` in **Carrier**, `Ground` in **Service** and `TEST123` in **Tracking number**.
 2. Change **Status** to **Shipped**.
-3. Add a **Status change message** like "Handed off to carrier".
+3. Add a note like "Handed off to carrier" in the field under **Status**.
 4. Click **Save**.
 
 The plugin records the change in history and queues up any notification emails bound to this transition. All of that saves together, so if anything fails nothing partial sticks. Reaching **Shipped** also advances the Commerce order to your configured target status. The "shipped" timestamp surfaces from the history table whenever you read it.
 
-Open the **Status history** tab. Your change is there with the old status, new status, the user, and the source.
+Open the **History** tab. Your change is there with the old status, new status, the user, and the source.
 
 ## 6. Map an integration's status codes
 

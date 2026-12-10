@@ -11,7 +11,7 @@ Exhaustive permission handle list. Granted per user group under **Users -> Group
 | `shipments-editShipments`       | Create shipments via staging + edit fulfillment fields (tracking, carrier, service, notes), refresh rates and select methods. | `shipments-viewShipments` |
 | `shipments-transitionShipments` | Change a shipment's status, including the **Set status** action.                                                                                                   | `shipments-viewShipments` |
 | `shipments-deleteShipments`     | Soft-delete shipments.                                                                                                        | `shipments-viewShipments` |
-| `shipments-pushShipments`       | Use the **Push to {integration}** button in the sidebar of the shipment edit page.                                            | `shipments-viewShipments` |
+| `shipments-pushShipments`       | Use an integration's **Push** button in the shipment edit page's sidebar.                                           | `shipments-viewShipments` |
 | `shipments-createDelivery`      | Create deliveries, retrieve documents and record carrier reconciliation.                                                      | `shipments-viewShipments` |
 | `shipments-voidDelivery`        | Request cancellation of a saved carrier delivery.                                                                             | `shipments-viewShipments` |
 | `shipments-downloadDocuments`   | Download protected carrier documents and display PDFs or browser-supported images for printing.                                                                      | `shipments-viewShipments` |

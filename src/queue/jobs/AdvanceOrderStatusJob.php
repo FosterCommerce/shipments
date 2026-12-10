@@ -10,7 +10,7 @@ use craft\queue\BaseJob;
 use fostercommerce\shipments\Plugin;
 
 /**
- * Advances an order to the configured status once every enabled shipment is shipped.
+ * Advances an order to the configured status once every shipment is shipped.
  * Queued (not inline) so the order save runs in its own transaction and can't roll back the shipment write.
  */
 class AdvanceOrderStatusJob extends BaseJob
