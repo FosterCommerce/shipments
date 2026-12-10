@@ -5,6 +5,7 @@
 ## Unreleased
 
 ### Added
+- Added each line item's options under its description on the order's Shipments tab, the shipment edit page and its Delivery tab, so lines that share a description can be told apart.
 - Added `lockOrdersInFulfillment` and `shipmentStatusesToLockOrders` settings (UI: “Lock orders in fulfillment”, “Shipment statuses that lock orders”), which lock a completed order's line items and total while a shipment on it has a listed status, and lock that shipment's line items.
 - Added a `productTypesToIgnore` setting, so line items of product types that never ship (services, downloads) are left out of shipments and don't count as unallocated.
 - Added an `orderStatusesToCancelShipments` setting (UI: **Order statuses that cancel shipments**).

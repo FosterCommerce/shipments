@@ -51,6 +51,8 @@ Open any completed order's **🚚 Shipments** tab. If the order has line items t
 - A **Qty in group** input per line item that still has quantity left.
 - A running **Remaining** counter per line item.
 
+Each line item shows its SKU and options under its description, here and on the shipment's pages, so line items that share a description can be told apart. Options whose names start with `_` are hidden.
+
 Totals across all groups must match the remaining pool exactly. Over-allocate one line item or under-allocate another, and the Save button stays disabled.
 
 To split across multiple shipments, click **Add another shipment group** and spread the quantities. Remove a group with **Remove group**.
