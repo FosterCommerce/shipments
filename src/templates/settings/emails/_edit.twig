@@ -105,10 +105,14 @@
 			errors: email.getErrors('body'),
 		}, bodyInput) }}
 
-		<p id="body-template-note" class="notice has-icon hidden">
-			<span class="icon" aria-hidden="true"></span>
-			<span class="notice-text">{{ 'emails.bodyTemplateNote'|t('shipments') }}</span>
-		</p>
+		{# Takes the body's place while a template path is set #}
+		{% set bodyTemplateNote %}
+			<p class="light">{{ 'emails.bodyTemplateNote'|t('shipments') }}</p>
+		{% endset %}
+		{{ forms.field({
+			label: 'emails.field.body'|t('shipments'),
+			fieldAttributes: { id: 'body-template-note', class: ['hidden'] },
+		}, bodyTemplateNote) }}
 	</div>
 
 	<div id="email-advanced" class="hidden">

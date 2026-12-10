@@ -11,6 +11,7 @@
 > Shipments are now searchable by shipping address and shipping method. To index existing shipments, run `craft shipments/shipments/reindex`.
 
 ### Added
+- Added `craft.shipments`, a shipment element query for templates.
 - Added “Ignore items” to an order's Shipments tab, which counts the order's uncovered items as allocated outside a shipment so the order stops needing attention.
 - Added a body editor and variables to shipment emails, including the order's own fields.
 - Added a “Preview” tab to shipment emails, with a test send.

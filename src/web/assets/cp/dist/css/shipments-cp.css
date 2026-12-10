@@ -246,6 +246,9 @@
 }
 
 .shipments-package-subheading {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	padding: 6px 10px;
 	border-top: var(--input-border);
 	background-color: var(--gray-050);
@@ -371,7 +374,6 @@
 }
 
 .shipments-package-locked {
-	margin-inline-start: 6px;
 	padding: 1px 6px;
 	border-radius: var(--radius-sm, 3px);
 	background-color: var(--gray-200);
@@ -381,6 +383,7 @@
 }
 
 .shipments-package-subheading .info {
+	margin: 0;
 	text-transform: none;
 	letter-spacing: normal;
 	font-weight: normal;
