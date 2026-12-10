@@ -149,7 +149,7 @@ class ShipmentLineItems extends Component
 	}
 
 	/**
-	 * Returns qty allocated to enabled, non-trashed shipments on the order, keyed by line item id.
+	 * Returns qty allocated to non-trashed shipments on the order, keyed by line item id.
 	 *
 	 * @return array<int, int>
 	 */
@@ -173,7 +173,6 @@ class ShipmentLineItems extends Component
 			->where([
 				'[[s.orderId]]' => $orderId,
 				'[[e.dateDeleted]]' => null,
-				'[[e.enabled]]' => true,
 			])
 			->andWhere(['!=', '[[s.status]]', Status::Cancelled->value])
 			->groupBy(['[[sli.lineItemId]]'])
@@ -259,7 +258,7 @@ class ShipmentLineItems extends Component
 
 	/**
 	 * Returns the overflow (`lineItemId => amount over`) if the shipment's persisted allocation
-	 * were counted against the order's pool, empty when none. Gates re-enable and restore.
+	 * were counted against the order's pool, empty when none. Gates restore.
 	 *
 	 * @return array<int, int>
 	 */

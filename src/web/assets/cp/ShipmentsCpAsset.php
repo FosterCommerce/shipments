@@ -54,10 +54,12 @@ class ShipmentsCpAsset extends AssetBundle
 				'error.couldNotUpdateOrder',
 				'shipmentEdit.deleteConfirmWithReference',
 				'error.deleteFailed',
-				'shipmentEdit.lineItems.lineItem',
-				'orderTab.staging.qtyInGroup',
-				'orderTab.staging.remaining',
+				'shipmentEdit.lineItems.qty',
 				'orderTab.staging.removeGroup',
+				'orderTab.staging.ofRemaining',
+				'orderTab.staging.leftToPlace',
+				'orderTab.staging.overPlaced',
+				'orderTab.staging.createCount',
 				'orderTab.requiresShippingOffConfirm',
 			]);
 		}

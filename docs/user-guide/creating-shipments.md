@@ -80,7 +80,7 @@ Runs the rules engine for one order. Same safe-to-run-twice rule: does nothing i
 At the top of the order's Shipments tab there's a **Order requires shipping** lightswitch. It answers one question: does this order have anything to ship?
 
 - **On**: the plugin treats the order as in scope. Staging form is visible, auto-creation runs when the order completes, the order can appear on the Attention page if its shipments don't cover everything.
-- **Off**: the plugin leaves the order alone. The staging form is hidden and the order drops off the Attention page. Any shipments it already has stay as they are.
+- **Off**: the plugin leaves the order alone. The staging form is hidden, the order drops off the Attention page, and its shipments show faded. Any shipments it already has stay as they are.
 
 The switch flips on automatically the first time the plugin creates shipments for the order, so you rarely need to touch it. Flip it manually when:
 
@@ -93,13 +93,10 @@ If the order's Commerce status is in the plugin's **Order statuses to ignore** s
 
 The switch is also locked off when none of the order's line items need shipping, which happens when they all sit in an ignored line item status or an ignored product type. An order of services alone lands here, and there is nothing to allocate to a shipment even with the switch on. To ship something on that order, add a line item the plugin doesn't skip.
 
-### Disabling a shipment
+Turning **Order requires shipping** off, or an order moving into an ignored status, never deletes shipments.
 
-Turning **Order requires shipping** off, or an order moving into an ignored status, never disables or deletes shipments. A shipment only goes disabled when someone turns off its own **Enabled** switch on the shipment page. Craft's revision history records who did that and when.
+## Deleting a shipment
 
-## Disabled vs trashed
+**Delete** on the shipment's box, or in the shipment page's gear menu, moves the shipment to the trash. It disappears from the tab, and its quantity returns to the unallocated pool. The tab offers to restore trashed shipments. Restoring checks that the order still has that quantity free, and fails if other shipments took it in the meantime.
 
-- **Disabled** (the Enabled lightswitch on the shipment edit page): the quantity returns to the unallocated pool, and the shipment still shows on the tab with a "Disabled" pill. Re-enabling checks the math first. If re-enabling would go over the ordered amount (because other shipments took that quantity in the meantime), it throws.
-- **Deleted / Trashed** (the Delete button or gear menu): soft-deleted. Disappears from the tab. Quantity returns to the pool. Restoring from Craft's trash runs the same over-allocation check.
-
-Both preserve the shipment's history and integration references. Neither is reversible in bulk; do it on purpose.
+A trashed shipment keeps its history and integration references.

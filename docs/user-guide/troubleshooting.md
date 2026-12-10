@@ -16,13 +16,12 @@ Workaround: stage from the order tab by hand, or run `./craft shipments/shipment
 
 ## "This order is not fully allocated" notice won't go away
 
-Every non-ignored line item has to be fully covered by the order's enabled shipments. Check the bullet list under the notice to see which line items still have quantity.
+Every non-ignored line item has to be fully covered by the order's shipments. The notice lists the line items that still have quantity.
 
 Check:
 
-1. Disabled shipments don't count. If you disabled one, its quantity went back to the pool. Re-enable it (Shipment detail page -> sidebar -> Enabled lightswitch) or stage a new shipment for the remaining quantity.
-2. Trashed shipments don't count either. Restore from Craft's trash, or stage a fresh one.
-3. If the math looks wrong, check **Shipments -> Settings -> General -> Line item statuses to ignore** and **Product types to ignore**. Line items matching either don't count as unallocated.
+1. Trashed shipments don't count. Restore one from the order's Shipments tab, or create a new shipment for the remaining quantity.
+2. If the math looks wrong, check **Shipments -> Settings -> General -> Line item statuses to ignore** and **Product types to ignore**. Line items matching either don't count as unallocated.
 
 ## Save button stuck disabled on the staging form
 
@@ -50,18 +49,13 @@ Inspect queued jobs: **Utilities -> Queue Manager**. Look for the email send job
 
 ## Shipment disappears from the order tab
 
-You either disabled it or deleted it. Disabled still shows on the tab with a "Disabled" pill. Deleted (soft-delete) doesn't; it's in Craft's trash.
+Someone deleted it, which moves it to Craft's trash. Restore it from the order's Shipments tab, or from the **Shipments** index -> source dropdown -> "Trashed" -> select the shipment -> Actions -> Restore.
 
-Restore:
+## Restoring a shipment throws "would over-allocate"
 
-- Disabled: open the shipment edit page (you can find it if you know the reference, or from the Shipments index with status filter set to include disabled) and flip the Enabled lightswitch back on.
-- Trashed: **Shipments** index -> source dropdown -> "Trashed". Select the shipment -> Actions -> Restore. Runs the over-allocation check before restoring.
+While the shipment was in the trash, its quantity went back to the pool, and another shipment used it. Restoring would push the total over what was ordered.
 
-## Re-enabling a disabled shipment throws "would over-allocate"
-
-While the shipment was disabled, its quantity went back to the pool. Someone used that quantity on a new shipment. Re-enabling would push the total over what was ordered.
-
-Fix: disable or delete the newer shipment first, then re-enable the original. Or keep the newer one and leave the original disabled.
+Fix: delete the newer shipment first, then restore the original. Or keep the newer one and leave the original in the trash.
 
 ## Integration push fails
 
@@ -121,14 +115,11 @@ Two settings lock it off:
 
 ## An inbound webhook says it updated my shipment but nothing changed
 
-The plugin saves the incoming event but won't change the shipment's status in two cases:
-
-- The shipment is disabled.
-- The order is marked as not requiring shipping: its **Order requires shipping** switch is off, or its status is on the ignore list.
+The plugin saves the incoming event but won't change the shipment's status when the order is marked as not requiring shipping: its **Order requires shipping** switch is off, or its status is on the ignore list.
 
 Your developer can see the details in the Craft log under the `shipments` category. To fix:
 
-1. If the shipment is disabled, turn it back on from its edit page. If the order is marked as not requiring shipping, turn **Order requires shipping** back on (or change the order's status off the ignore list). When that switch is grayed out, see [Order's lightswitch is grayed out](#orders-lightswitch-is-grayed-out).
+1. Turn **Order requires shipping** back on (or change the order's status off the ignore list). When that switch is grayed out, see [Order's lightswitch is grayed out](#orders-lightswitch-is-grayed-out).
 2. Ask the carrier or service to re-send the latest update, or set the status by hand.
 
 ## Nothing here matches

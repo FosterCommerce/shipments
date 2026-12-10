@@ -27,7 +27,6 @@
 
 {# Fallback to a single group that claims everything when the rules engine produced nothing. #}
 {% set stagingGroups = suggestedGroups|default([])|length ? suggestedGroups : [{}] %}
-{% set groupLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] %}
 
 {% set nothingToShip = trackedShippable == 'no' %}
 {% set switchIsOn = trackedState == 'active' and not nothingToShip %}
@@ -35,14 +34,7 @@
 {% set isUnderAllocated = order.isCompleted and unallocated|length > 0 %}
 {% set showSwitchOffNotice = isTracked and not isOrderStatusIgnored %}
 
-{% set switchInstructions = 'orderTab.requiresShippingOnHelp' %}
-{% if isOrderStatusIgnored %}
-	{% set switchInstructions = 'orderTab.statusIgnoredSwitchLocked' %}
-{% elseif nothingToShip %}
-	{% set switchInstructions = 'orderTab.nothingToShipSwitchLocked' %}
-{% elseif switchIsOn %}
-	{% set switchInstructions = 'orderTab.requiresShippingOffHelp' %}
-{% endif %}
+{% set lockedInstructions = isOrderStatusIgnored ? 'orderTab.statusIgnoredSwitchLocked' : 'orderTab.nothingToShipSwitchLocked' %}
 
 <div id="orderShipmentsTab" class="hidden">
 
@@ -54,250 +46,190 @@
 		drops nested `<form>` tags). Persistence happens over AJAX in ShipmentsCpAsset:
 		`Craft.sendActionRequest` to set-active / set-ignored.
 	#}
-	<div class="pane shipments-requires-shipping-pane"
+	<div class="shipments-requires-shipping"
 		data-shipments-requires-shipping
 		data-order-id="{{ order.id }}"
 		data-switch-on="{{ switchIsOn ? '1' : '0' }}"
 	>
-		{{ forms.lightswitchField({
-			label: 'orderTab.requiresShippingLabel'|t('shipments'),
-			instructions: switchInstructions|t('shipments'),
+		{{ forms.lightswitch({
 			id: 'shipments-requires-shipping-lightswitch',
 			name: 'requiresShipping',
 			on: switchIsOn,
 			disabled: switchIsLocked,
-			onLabel: 'common.yes'|t('shipments'),
-			offLabel: 'common.no'|t('shipments'),
+			small: true,
+			labelledBy: 'shipments-requires-shipping-label',
+			describedBy: 'shipments-requires-shipping-help',
 			toggle: '.shipments-show-when-on',
 			reverseToggle: '.shipments-show-when-off',
 		}) }}
+		<span id="shipments-requires-shipping-label" class="shipments-requires-shipping-label">{{ 'orderTab.requiresShippingLabel'|t('shipments') }}</span>
+		{# Both states' help, swapped by the switch's toggle, so it reads right before a reload #}
+		<span id="shipments-requires-shipping-help" class="smalltext light">
+			{% if switchIsLocked %}
+				{{ lockedInstructions|t('shipments') }}
+			{% else %}
+				<span class="shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}">{{ 'orderTab.requiresShippingOffHelp'|t('shipments') }}</span>
+				<span class="shipments-show-when-off{% if switchIsOn %} hidden{% endif %}">{{ (showSwitchOffNotice ? 'orderTab.markedNotNeedingShipping' : 'orderTab.requiresShippingOnHelp')|t('shipments') }}</span>
+			{% endif %}
+		</span>
 	</div>
 
-	{# Under-allocation notice #}
-	{# Server truth only: reflects what's actually saved. Staging-form activity doesn't
-	   affect this; it only clears on reload after a successful save. #}
-	{% if isUnderAllocated %}
-		<div class="pane shipments-under-allocation-notice shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}">
-			<h2>
-				<span class="shipments-under-allocation-icon" data-icon="alert" aria-hidden="true"></span>
-				{{ 'orderTab.notFullyAllocated'|t('shipments') }}
-			</h2>
-			<p>{{ 'orderTab.unallocatedQuantityNotice'|t('shipments') }}</p>
-			<ul>
-				{% for row in unallocated %}
-					<li>
-						<strong>{{ row.lineItem.description ?? row.lineItem.snapshot.title ?? row.lineItem.sku ?? row.lineItem.id }}</strong>:
-						{{ row.remainingQty }} {{ 'orderTab.unallocated'|t('shipments') }}
-						{% if row.lineItem.sku %}
-							<code class="light">{{ row.lineItem.sku }}</code>
-						{% endif %}
-						{% include 'shipments/_includes/line-item-options' with { lineItem: row.lineItem } only %}
-					</li>
-				{% endfor %}
-			</ul>
-		</div>
-	{% endif %}
-
-	{# Restore trashed shipments #}
-	{% if trashedShipmentsCount > 0 and switchIsOn %}
-		<div class="pane shipments-restore-pane shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}" data-shipments-restore-pane data-order-id="{{ order.id }}">
-			<p>{{ 'orderTab.trashedShipmentsNotice'|t('shipments', { count: trashedShipmentsCount }) }}</p>
-			<div class="buttons">
-				<button type="button" class="btn" id="shipments-restore-button">{{ 'orderTab.restoreShipments'|t('shipments', { count: trashedShipmentsCount }) }}</button>
+	{# Items not on a shipment, with the form to place them #}
+	{% if unallocated|length %}
+		{% set waitingCount = unallocated|reduce((total, row) => total + row.remainingQty, 0) %}
+		<div class="shipments-card shipments-card-warning shipments-waiting shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}">
+			<div class="shipments-card-header">
+				<span class="shipments-card-label"><span data-icon="alert" aria-hidden="true"></span> {{ 'orderTab.notFullyAllocated'|t('shipments', { count: waitingCount }) }}</span>
+				{% if order.isCompleted %}
+					<button type="button" class="btn small" id="shipments-open-create">{{ 'orderTab.createShipments'|t('shipments') }}</button>
+				{% else %}
+					<span class="smalltext">{{ 'error.shipmentsCompletedOnlyOnce'|t('shipments') }}</span>
+				{% endif %}
 			</div>
+			<table class="data fullwidth shipments-card-line-items">
+				<tbody>
+					{% for row in unallocated %}
+						<tr>
+							<td>{% include 'shipments/_includes/line-item-cell' with { lineItem: row.lineItem } only %}</td>
+							<td class="thin nowrap">× {{ row.remainingQty }}</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
 		</div>
 	{% endif %}
 
 	{# Existing shipments #}
 	{% if shipments|length %}
-		<h2>{{ 'nav.shipments'|t('shipments') }} ({{ shipments|length }})</h2>
+		<div class="shipments-saved">
+		<h2 class="shipments-section-heading">
+			{{ 'nav.shipments'|t('shipments') }} ({{ shipments|length }})
+			{% if order.isCompleted and not unallocated|length %}<span class="smalltext light shipments-all-placed">{{ 'orderTab.allAllocated'|t('shipments') }}</span>{% endif %}
+		</h2>
+
+		{% set orderLineItemsById = {} %}
+		{% for orderLineItem in order.getLineItems() %}
+			{% set orderLineItemsById = orderLineItemsById|merge({('id' ~ orderLineItem.id): orderLineItem}) %}
+		{% endfor %}
 
 		{% for shipment in shipments %}
 			{% set statusEnum = shipment.statusEnum %}
-			<div class="pane shipments-card">
+			<div class="shipments-card">
 				<div class="shipments-card-header">
-					<h3>
-						<code>{{ shipment.reference }}</code>
+					<div class="shipments-card-title">
+						<a href="{{ shipment.cpEditUrl }}" class="shipments-card-reference">{{ shipment.reference }}</a>
 						<span class="status-label {{ statusEnum.color() }}"><span class="status {{ statusEnum.color() }}"></span><span class="status-label-text">{{ statusEnum.label() }}</span></span>
-					</h3>
-					<div>
-						<a href="{{ shipment.cpEditUrl }}" class="btn">{{ 'shipmentEdit.manageShipment'|t('shipments') }}</a>
-						<button type="button" class="btn shipments-remove-shipment" data-shipment-id="{{ shipment.id }}" data-reference="{{ shipment.reference }}">{{ 'common.delete'|t('shipments') }}</button>
+						{% if shipment.trackingNumber %}
+							<span class="light">
+								{{ 'shipmentEdit.tracking.heading'|t('shipments') }}
+								{% if shipment.trackingUrl %}
+									<a href="{{ shipment.trackingUrl }}" target="_blank" rel="noreferrer">{{ shipment.trackingNumber }}</a>
+								{% else %}
+									{{ shipment.trackingNumber }}
+								{% endif %}
+							</span>
+						{% endif %}
+						{% for reference in shipment.integrationReferences %}
+							{% set referenceSource = reference.getSource() %}
+							{% set referenceUrl = reference.getResolvedUrl() %}
+							<span class="light">
+								{{ referenceSource ? referenceSource.name : ('settings.integrations.integrationNumber'|t('shipments', { id: reference.integrationId })) }}
+								{% if referenceUrl %}
+									<a href="{{ referenceUrl }}" target="_blank" rel="noreferrer">{{ reference.externalId }}</a>
+								{% else %}
+									{{ reference.externalId }}
+								{% endif %}
+							</span>
+						{% endfor %}
+					</div>
+					<div class="shipments-card-actions">
+						<button type="button" class="btn small shipments-remove-shipment" data-shipment-id="{{ shipment.id }}" data-reference="{{ shipment.reference }}">{{ 'common.delete'|t('shipments') }}</button>
 					</div>
 				</div>
 
 				{% if shipment.lineItems|length %}
 					<table class="data fullwidth shipments-card-line-items">
-						<thead>
-							<tr>
-								<th>{{ 'shipmentEdit.lineItems.lineItem'|t('shipments') }}</th>
-								<th class="thin">{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}</th>
-							</tr>
-						</thead>
 						<tbody>
 							{% for shipmentLineItem in shipment.lineItems %}
-								{% set matchedLineItem = null %}
-								{% for orderLineItem in order.getLineItems() %}
-									{% if orderLineItem.id == shipmentLineItem.lineItemId %}{% set matchedLineItem = orderLineItem %}{% endif %}
-								{% endfor %}
-								{% set lineItemStatus = matchedLineItem ? matchedLineItem.lineItemStatus : null %}
+								{% set matchedLineItem = orderLineItemsById['id' ~ shipmentLineItem.lineItemId] ?? null %}
 								<tr>
 									<td>
 										{% if matchedLineItem %}
-											<strong>{{ matchedLineItem.description ?? matchedLineItem.snapshot.title ?? matchedLineItem.sku ?? matchedLineItem.id }}</strong>
-											{% if matchedLineItem.sku and matchedLineItem.description %}
-												<br><code class="light">{{ matchedLineItem.sku }}</code>
-											{% endif %}
-											{% include 'shipments/_includes/line-item-options' with { lineItem: matchedLineItem } only %}
-											{% if lineItemStatus %}
-												<div class="shipments-line-item-status">{{ lineItemStatus.labelHtml|raw }}</div>
-											{% endif %}
+											{% include 'shipments/_includes/line-item-cell' with { lineItem: matchedLineItem } only %}
 										{% else %}
 											<code>{{ 'shipmentEdit.lineItems.lineItemNumber'|t('shipments', { id: shipmentLineItem.lineItemId }) }}</code>
 										{% endif %}
 									</td>
-									<td><strong>{{ shipmentLineItem.qty }}</strong></td>
+									<td class="thin nowrap" aria-label="{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}">× {{ shipmentLineItem.qty }}</td>
 								</tr>
 							{% endfor %}
 						</tbody>
 					</table>
 				{% else %}
-					<p class="light shipments-card-meta">{{ 'shipmentEdit.lineItems.none'|t('shipments') }}</p>
-				{% endif %}
-
-				{% if shipment.trackingNumber %}
-					<p class="light shipments-card-meta">
-						{{ 'shipmentEdit.tracking.heading'|t('shipments') }}:
-						{% if shipment.trackingUrl %}
-							<a href="{{ shipment.trackingUrl }}" target="_blank" rel="noreferrer">{{ shipment.trackingNumber }}</a>
-						{% else %}
-							<code>{{ shipment.trackingNumber }}</code>
-						{% endif %}
-					</p>
-				{% endif %}
-
-				{% if shipment.integrationReferences|length %}
-					<p class="light shipments-card-meta">
-						{% for reference in shipment.integrationReferences %}
-							{% set referenceSource = reference.getSource() %}
-							{% set referenceUrl = reference.getResolvedUrl() %}
-							<span class="shipments-reference-pill">
-								{{ referenceSource ? referenceSource.name : ('settings.integrations.integrationNumber'|t('shipments', { id: reference.integrationId })) }}:
-								{% if referenceUrl %}
-									<a href="{{ referenceUrl }}" target="_blank" rel="noreferrer"><code>{{ reference.externalId }}</code></a>
-								{% else %}
-									<code>{{ reference.externalId }}</code>
-								{% endif %}
-							</span>
-						{% endfor %}
-					</p>
+					<p class="light smalltext shipments-card-empty">{{ 'shipmentEdit.lineItems.none'|t('shipments') }}</p>
 				{% endif %}
 			</div>
 		{% endfor %}
-	{% endif %}
-
-	{# Switch off message #}
-	{# Only shown when an admin explicitly turned the switch off. Default-untracked orders and
-	   ignored-status orders are already explained by the switch label and instructions. #}
-	{% if showSwitchOffNotice %}
-		{% if shipments|length %}
-			<hr>
-		{% endif %}
-		<div class="pane shipments-switch-off-notice shipments-show-when-off{% if switchIsOn %} hidden{% endif %}">
-			<p>{{ 'orderTab.markedNotNeedingShipping'|t('shipments') }}</p>
 		</div>
 	{% endif %}
 
-	{# Create a shipment #}
-	{% if unallocated|length and not order.isCompleted %}
-		{% if shipments|length %}
-			<hr>
-		{% endif %}
-		<div class="pane shipments-order-incomplete-notice shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}">
-			<p>{{ 'error.shipmentsCompletedOnlyOnce'|t('shipments') }}</p>
+	{# Restore trashed shipments #}
+	{% if trashedShipmentsCount > 0 and switchIsOn %}
+		<div class="shipments-bar shipments-restore-pane shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}" data-shipments-restore-pane data-order-id="{{ order.id }}">
+			<span>{{ 'orderTab.trashedShipmentsNotice'|t('shipments', { count: trashedShipmentsCount }) }}</span>
+			<button type="button" class="btn small" id="shipments-restore-button">{{ 'orderTab.restoreShipments'|t('shipments', { count: trashedShipmentsCount }) }}</button>
 		</div>
-	{% elseif unallocated|length %}
-		{% if shipments|length %}
-			<hr>
-		{% endif %}
+	{% endif %}
 
-		{# No `<form>`: HTML5 strips nested forms inside Commerce's `<form id="main-form">`,
-		   leaving the contents loose in the DOM. The save button posts via `Craft.sendActionRequest`. #}
-		<div id="shipments-create-form" class="shipments-create-form shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}" data-order-id="{{ order.id }}">
-			<h2>
-				{{ 'orderTab.createShipments'|t('shipments') }}
-				<span class="shipments-pending-pill">{{ 'orderTab.staging.pendingNotSaved'|t('shipments') }}</span>
-			</h2>
-			<div class="shipments-pending-notice">
-				<p>
-					{% if suggestedGroups|default([])|length %}
-						{{ 'orderTab.staging.autoStagedNotice'|t('shipments') }}
-					{% else %}
-						{{ 'orderTab.staging.introNothingSaved'|t('shipments') }}
-					{% endif %}
-				</p>
-			</div>
+	{# Create shipments, in a modal opened from the waiting items. No `<form>`, since Commerce's
+	   order page is already one; the button posts with `Craft.sendActionRequest`. #}
+	{% if isUnderAllocated %}
+		<div id="shipments-create-form" class="modal shipments-create-modal hidden" data-order-id="{{ order.id }}">
+			<div class="body">
+				<h2 class="shipments-section-heading">{{ 'orderTab.createShipments'|t('shipments') }}</h2>
+				{% if suggestedGroups|default([])|length %}
+					<p class="smalltext light shipments-create-intro">{{ 'orderTab.staging.autoStagedNotice'|t('shipments') }}</p>
+				{% endif %}
 
-			<div id="shipments-staging-groups">
-				{% for stagingGroup in stagingGroups %}
-					{% set groupIndex = loop.index0 %}
-					{% set groupLetter = groupLetters[groupIndex] ?? (groupIndex + 1) %}
-					{% set groupLabel = 'orderTab.staging.shipmentLetter'|t('shipments', { letter: groupLetter }) %}
-					<div class="pane shipments-staging-group" data-group-index="{{ groupIndex }}">
-						<div class="shipments-staging-group-header">
-							<h3 class="shipments-staging-group-label">{{ groupLabel }}</h3>
-							<button type="button" class="btn shipments-remove-group{% if stagingGroups|length < 2 %} hidden{% endif %}">{{ 'orderTab.staging.removeGroup'|t('shipments') }}</button>
+				<div id="shipments-staging-groups">
+					{% for stagingGroup in stagingGroups %}
+						{% set groupIndex = loop.index0 %}
+						<div class="shipments-card shipments-card-new shipments-staging-group" data-group-index="{{ groupIndex }}">
+							{# Only a split needs a header, to remove one of the shipments #}
+							<div class="shipments-card-header shipments-staging-group-header{% if stagingGroups|length < 2 %} hidden{% endif %}">
+								<button type="button" class="btn small shipments-remove-group">{{ 'orderTab.staging.removeGroup'|t('shipments') }}</button>
+							</div>
+							<table class="data fullwidth shipments-card-line-items">
+								<tbody>
+									{% for row in unallocated %}
+										{% set suggestedQty = stagingGroup[row.lineItem.id] ?? (stagingGroups|length == 1 ? row.remainingQty : 0) %}
+										<tr data-line-item-id="{{ row.lineItem.id }}" data-remaining-qty="{{ row.remainingQty }}">
+											<td>{% include 'shipments/_includes/line-item-cell' with { lineItem: row.lineItem } only %}</td>
+											<td class="shipments-staging-qty-cell">
+												<input type="number" class="text shipments-staging-qty" min="0" max="{{ row.remainingQty }}" step="1"
+													name="groups[{{ groupIndex }}][{{ row.lineItem.id }}]" value="{{ suggestedQty }}"
+													data-line-item-id="{{ row.lineItem.id }}"
+													aria-label="{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}">
+												<span class="light">{{ 'orderTab.staging.ofRemaining'|t('shipments', { count: row.remainingQty }) }}</span>
+											</td>
+										</tr>
+									{% endfor %}
+								</tbody>
+							</table>
 						</div>
+					{% endfor %}
+				</div>
 
-						<table class="data fullwidth">
-							<thead>
-								<tr>
-									<th>{{ 'shipmentEdit.lineItems.lineItem'|t('shipments') }}</th>
-									<th class="thin">{{ 'orderTab.staging.remaining'|t('shipments') }}</th>
-									<th class="thin">{{ 'orderTab.staging.qtyInGroup'|t('shipments') }}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{% for row in unallocated %}
-									{% set rowLineItemStatus = row.lineItem.lineItemStatus %}
-									{% set suggestedQty = stagingGroup[row.lineItem.id] ?? (stagingGroups|length == 1 ? row.remainingQty : 0) %}
-									<tr data-line-item-id="{{ row.lineItem.id }}" data-remaining-qty="{{ row.remainingQty }}">
-										<td>
-											<strong>{{ row.lineItem.description ?? row.lineItem.snapshot.title ?? row.lineItem.sku ?? row.lineItem.id }}</strong>
-											{% if row.lineItem.sku and row.lineItem.description %}
-												<br><code class="light">{{ row.lineItem.sku }}</code>
-											{% endif %}
-											{% include 'shipments/_includes/line-item-options' with { lineItem: row.lineItem } only %}
-											{% if rowLineItemStatus %}
-												<div class="shipments-line-item-status">{{ rowLineItemStatus.labelHtml|raw }}</div>
-											{% endif %}
-										</td>
-										<td class="shipments-staging-remaining" data-line-item-id="{{ row.lineItem.id }}">0</td>
-										<td>
-											<input type="number" class="text shipments-staging-qty" min="0" max="{{ row.remainingQty }}" step="1"
-												name="groups[{{ groupIndex }}][{{ row.lineItem.id }}]" value="{{ suggestedQty }}"
-												data-line-item-id="{{ row.lineItem.id }}">
-										</td>
-									</tr>
-								{% endfor %}
-							</tbody>
-						</table>
-					</div>
-				{% endfor %}
+				<div class="shipments-create-actions">
+					<button type="button" class="btn small add icon" id="shipments-add-group">{{ 'orderTab.staging.split'|t('shipments') }}</button>
+					<span id="shipments-staging-status" class="shipments-staging-status" aria-live="polite"></span>
+				</div>
 			</div>
-
-			<div class="shipments-buttons-row">
-				<button type="button" class="btn add icon" id="shipments-add-group">{{ 'settings.grouping.addGroup'|t('shipments') }}</button>
-			</div>
-
-			<div id="shipments-staging-status" class="shipments-staging-status is-invalid">
-				<span class="shipments-staging-status-invalid">{{ 'orderTab.staging.totalsMismatch'|t('shipments') }}</span>
-				<span class="shipments-staging-status-valid">{{ 'orderTab.staging.totalsMatch'|t('shipments') }}</span>
-			</div>
-
-			<div class="buttons shipments-buttons-row">
-				<button type="button" class="btn submit" id="shipments-save-button" disabled>{{ 'orderTab.staging.saveShipments'|t('shipments') }}</button>
-				<span class="shipments-pending-footer light">{{ 'orderTab.staging.pendingNotSaved'|t('shipments') }}</span>
+			<div class="footer">
+				<div class="buttons right">
+					<button type="button" class="btn" id="shipments-cancel-create">{{ 'Cancel'|t('app') }}</button>
+					<button type="button" class="btn submit" id="shipments-save-button" disabled>{{ 'orderTab.createShipments'|t('shipments') }}</button>
+				</div>
 			</div>
 		</div>
 	{% endif %}

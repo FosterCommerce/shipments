@@ -47,6 +47,8 @@
 - `orderStatusesToIgnore` plugin setting (UI: **Order statuses to ignore**). Orders whose Commerce status is in this list are auto-untracked on status change. Existing shipments are left intact. Adding a handle to the setting runs a one-time retroactive sweep of orders currently in that status.
 
 ### Changed
+- The order's Shipments tab is more compact. Each shipment's reference links to it, and its line items show the SKU and options on one line.
+- An order's shipments show faded while “Order requires shipping” is off.
 - Shipments now stores emails in each environment's database instead of project config.
 - An email's HTML template path is now optional.
 - Only admins can now add or change Twig in an email's subject and recipients, or environment variables in its recipients.
@@ -61,6 +63,8 @@
 - Status history records the source integration handle and the external code it sent on every transition, with batched user/integration lookups to avoid N+1s.
 
 ### Removed
+- Removed disabling shipments. Delete a shipment instead. Updating moves shipments that are disabled to the trash, where they can be restored from the order's Shipments tab.
+- Removed `enabled` from the shipments API and the fulfillment CSV export.
 - Removed `Emails::CONFIG_EMAILS_KEY`, `Emails::handleChangedEmail()`, `Emails::handleDeletedEmail()` and `models\Email::getConfig()`.
 
 ### Fixed

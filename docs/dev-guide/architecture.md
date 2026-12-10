@@ -4,7 +4,7 @@ How the pieces fit together. Audience: developers extending or integrating with 
 
 ## Data model
 
-- **`Shipment`**, a Craft element. Owns a grouped allocation of order line-item quantities plus fulfillment fields (tracking, carrier, service, pickup date, notes, free-text fields via a plugin-wide field layout), and a single `status` column. Disabling is admin-driven only (the **Enabled** lightswitch on the shipment edit page); the plugin never disables shipments on its own, and the audit for a manual disable lives in Craft's element revision log.
+- **`Shipment`**, a Craft element. Owns a grouped allocation of order line-item quantities plus fulfillment fields (tracking, carrier, service, pickup date, notes, free-text fields via a plugin-wide field layout), and a single `status` column. Shipments can't be disabled; staff delete (trash) one instead.
 - **`shipments_shipment_line_items`**, join rows between a shipment and Commerce line items, carrying the per-line-item quantity the shipment covers.
 - **`shipments_shipment_status_history`**, audit log. Every `applyTransition` writes one row with `fromCode`, `toCode`, `userId`, `sourceIntegrationId`, `sourceExternalCode`.
 - **`shipments_integrations`**, named external systems (an ERP, a warehouse platform, etc.). Each integration wraps a `Provider` subclass with settings.
@@ -108,7 +108,7 @@ Auto-creation is wired in `Plugin::init()` via `Event::on(Order::class, Order::E
 ```text
 yii\base\UserException
 ├── AllocationMismatchException         (staging totals vs pool diverge)
-├── AllocationOverflowException         (re-enable/restore would over-allocate)
+├── AllocationOverflowException         (restore would over-allocate)
 ├── DuplicateShipmentReferenceException (reference collision; retriable once)
 ├── IntegrationStatusMapException       (map row save failed)
 └── OrderNotCompletedException          (shipment creation on non-completed order)

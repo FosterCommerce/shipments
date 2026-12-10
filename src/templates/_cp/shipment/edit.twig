@@ -44,13 +44,6 @@
 
 {% block details %}
 	<div class="meta">
-		{{ forms.lightswitchField({
-			label: 'shipmentEdit.enabled'|t('shipments'),
-			instructions: 'shipmentEdit.disableReturnsLineItems'|t('shipments'),
-			id: 'enabled',
-			name: 'enabled',
-			on: shipment.enabled,
-		}) }}
 		<div class="field">
 			<div class="heading">{{ 'delivery.deliveryAddress'|t('shipments') }}</div>
 			<div class="input">
@@ -259,11 +252,9 @@
 	</div>
 
 	{# Line items tab #}
-	{# Editing is gated to enabled, non-trashed shipments: a disabled or trashed shipment's line
-	   items don't count toward allocation, so the "available" math and overflow guard would be
-	   incoherent. A shipment with a status that locks orders is read-only too. #}
+	{# Read-only for a trashed shipment, whose line items don't count toward allocation, and for a status that locks orders #}
 	{% import _self as lineItemMacros %}
-	{% set lineItemsEditable = shipment.enabled and not shipment.trashed and not lineItemsLocked %}
+	{% set lineItemsEditable = not shipment.trashed and not lineItemsLocked %}
 	<div id="line-items" class="hidden">
 		{% if shipment.lineItems|length %}
 			{% if lineItemsEditable %}

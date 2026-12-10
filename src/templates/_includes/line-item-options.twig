@@ -1,9 +1,13 @@
 {# Lines that share a description differ by these. Skips names starting "_", which mark internal options. #}
 {% set options = (lineItem.options ?? [])|filter((optionValue, optionName) => optionName|first != '_') %}
 {% if options %}
-	<div class="smalltext light">
-		{% for optionName, optionValue in options %}
-			{{ optionName }}: {{ optionValue is string ? optionValue : optionValue|json_encode }}{% if not loop.last %}<br>{% endif %}
-		{% endfor %}
-	</div>
+	{% if inline ?? false %}
+		{%- for optionName, optionValue in options %}<span class="nowrap">{{ optionName }}: {{ optionValue is string ? optionValue : optionValue|json_encode }}</span>{% if not loop.last %} · {% endif %}{% endfor -%}
+	{% else %}
+		<div class="smalltext light">
+			{% for optionName, optionValue in options %}
+				{{ optionName }}: {{ optionValue is string ? optionValue : optionValue|json_encode }}{% if not loop.last %}<br>{% endif %}
+			{% endfor %}
+		</div>
+	{% endif %}
 {% endif %}

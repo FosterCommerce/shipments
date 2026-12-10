@@ -280,84 +280,67 @@
 			remainingByLineItem[lineItemId] = parseInt(row.getAttribute('data-remaining-qty'), 10) || 0;
 		});
 
-		function groupLabelFor(groupIndex) {
-			const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-			if (groupIndex < letters.length) {
-				return 'Shipment ' + letters.charAt(groupIndex);
-			}
-			return 'Shipment ' + (groupIndex + 1);
-		}
-
 		function renumberGroups() {
 			const groups = stagingContainer.querySelectorAll('.shipments-staging-group');
 			groups.forEach(function (groupElement, groupIndex) {
 				groupElement.setAttribute('data-group-index', groupIndex);
-				const label = groupElement.querySelector('.shipments-staging-group-label');
-				if (label) {
-					label.textContent = groupLabelFor(groupIndex);
-				}
 				groupElement.querySelectorAll('input.shipments-staging-qty').forEach(function (qtyInput) {
 					const lineItemId = qtyInput.getAttribute('data-line-item-id');
 					qtyInput.setAttribute('name', 'groups[' + groupIndex + '][' + lineItemId + ']');
 				});
-				const removeButton = groupElement.querySelector('.shipments-remove-group');
-				if (removeButton) {
-					removeButton.classList.toggle('hidden', groups.length <= 1);
-				}
+				groupElement.querySelector('.shipments-staging-group-header').classList.toggle('hidden', groups.length <= 1);
 			});
+		}
+
+		function quantityOf(qtyInput) {
+			const parsed = parseInt(qtyInput.value, 10);
+			return isNaN(parsed) || parsed < 0 ? 0 : parsed;
 		}
 
 		function recompute() {
-			let allBalanced = true;
+			let leftToPlace = 0;
+			let overPlaced = 0;
 			Object.keys(remainingByLineItem).forEach(function (lineItemId) {
-				let sum = 0;
-				stagingContainer.querySelectorAll('input.shipments-staging-qty[data-line-item-id="' + lineItemId + '"]').forEach(function (qtyInput) {
-					let parsed = parseInt(qtyInput.value, 10);
-					if (isNaN(parsed) || parsed < 0) {
-						parsed = 0;
-					}
-					sum += parsed;
+				const qtyInputs = stagingContainer.querySelectorAll('input.shipments-staging-qty[data-line-item-id="' + lineItemId + '"]');
+				let placed = 0;
+				qtyInputs.forEach(function (qtyInput) {
+					placed += quantityOf(qtyInput);
 				});
 				const required = remainingByLineItem[lineItemId];
-				const remaining = required - sum;
-				if (sum !== required) {
-					allBalanced = false;
-				}
-
-				stagingContainer.querySelectorAll('.shipments-staging-remaining[data-line-item-id="' + lineItemId + '"]').forEach(function (remainingCell) {
-					remainingCell.textContent = remaining;
-					remainingCell.classList.toggle('is-over', remaining < 0);
+				leftToPlace += Math.max(0, required - placed);
+				overPlaced += Math.max(0, placed - required);
+				qtyInputs.forEach(function (qtyInput) {
+					qtyInput.classList.toggle('error', placed > required);
 				});
 			});
 
-			if (stagingStatus) {
-				stagingStatus.classList.toggle('is-valid', allBalanced);
-				stagingStatus.classList.toggle('is-invalid', !allBalanced);
-			}
-			saveButton.disabled = !allBalanced;
-		}
+			const shipmentCount = [...stagingContainer.querySelectorAll('.shipments-staging-group')].filter(function (groupElement) {
+				return [...groupElement.querySelectorAll('input.shipments-staging-qty')].some(function (qtyInput) {
+					return quantityOf(qtyInput) > 0;
+				});
+			}).length;
+			const isBalanced = leftToPlace === 0 && overPlaced === 0;
 
-		function createTh(text, className) {
-			const th = document.createElement('th');
-			if (className) {
-				th.className = className;
+			// Shown only while the quantities don't add up, since the button already says what it will do
+			if (overPlaced > 0) {
+				stagingStatus.textContent = Craft.t('shipments', 'orderTab.staging.overPlaced', { count: overPlaced });
+			} else if (leftToPlace > 0) {
+				stagingStatus.textContent = Craft.t('shipments', 'orderTab.staging.leftToPlace', { count: leftToPlace });
+			} else {
+				stagingStatus.textContent = '';
 			}
-			th.textContent = text;
-			return th;
+			saveButton.textContent = Craft.t('shipments', 'orderTab.staging.createCount', { count: shipmentCount });
+			saveButton.disabled = !isBalanced || shipmentCount === 0;
 		}
 
 		function buildGroupHeader(groupElement) {
 			const headerElement = document.createElement('div');
-			headerElement.className = 'shipments-staging-group-header';
+			headerElement.className = 'shipments-card-header shipments-staging-group-header';
 
-			const titleElement = document.createElement('h3');
-			titleElement.className = 'shipments-staging-group-label';
-			// Label text is set by renumberGroups() after insertion.
-			headerElement.appendChild(titleElement);
 
 			const removeButton = document.createElement('button');
 			removeButton.type = 'button';
-			removeButton.className = 'btn shipments-remove-group';
+			removeButton.className = 'btn small shipments-remove-group';
 			removeButton.textContent = Craft.t('shipments', 'orderTab.staging.removeGroup');
 			removeButton.addEventListener('click', function () {
 				groupElement.remove();
@@ -377,18 +360,11 @@
 			newRow.setAttribute('data-line-item-id', lineItemId);
 			newRow.setAttribute('data-remaining-qty', String(remaining));
 
-			// Clone the first cell (line-item description + SKU + status pill) as a safe
-			// structured copy. The source was rendered by Twig so contents are already
-			// escaped; cloneNode preserves them verbatim without re-parsing HTML.
+			// The item cell was rendered and escaped by Twig, so a clone needs no HTML parsing
 			newRow.appendChild(sourceRow.children[0].cloneNode(true));
 
-			const remainingCell = document.createElement('td');
-			remainingCell.className = 'shipments-staging-remaining';
-			remainingCell.setAttribute('data-line-item-id', lineItemId);
-			remainingCell.textContent = '0';
-			newRow.appendChild(remainingCell);
-
 			const qtyCell = document.createElement('td');
+			qtyCell.className = 'shipments-staging-qty-cell';
 			const qtyInput = document.createElement('input');
 			qtyInput.type = 'number';
 			qtyInput.className = 'text shipments-staging-qty';
@@ -398,7 +374,11 @@
 			qtyInput.name = 'groups[' + groupIndex + '][' + lineItemId + ']';
 			qtyInput.value = '0';
 			qtyInput.setAttribute('data-line-item-id', lineItemId);
-			qtyCell.appendChild(qtyInput);
+			qtyInput.setAttribute('aria-label', Craft.t('shipments', 'shipmentEdit.lineItems.qty'));
+			const ofRemaining = document.createElement('span');
+			ofRemaining.className = 'light';
+			ofRemaining.textContent = ' ' + Craft.t('shipments', 'orderTab.staging.ofRemaining', { count: remaining });
+			qtyCell.append(qtyInput, ofRemaining);
 			newRow.appendChild(qtyCell);
 
 			return newRow;
@@ -406,19 +386,10 @@
 
 		function buildGroupTable(groupIndex) {
 			const tableElement = document.createElement('table');
-			tableElement.className = 'data fullwidth';
-
-			const theadElement = document.createElement('thead');
-			const headRow = document.createElement('tr');
-			headRow.appendChild(createTh(Craft.t('shipments', 'shipmentEdit.lineItems.lineItem')));
-			headRow.appendChild(createTh(Craft.t('shipments', 'orderTab.staging.remaining'), 'thin'));
-			headRow.appendChild(createTh(Craft.t('shipments', 'orderTab.staging.qtyInGroup'), 'thin'));
-			theadElement.appendChild(headRow);
-			tableElement.appendChild(theadElement);
+			tableElement.className = 'data fullwidth shipments-card-line-items';
 
 			const tbody = document.createElement('tbody');
-			const firstGroupRows = stagingContainer.querySelectorAll('.shipments-staging-group[data-group-index="0"] tr[data-line-item-id]');
-			firstGroupRows.forEach(function (sourceRow) {
+			stagingContainer.querySelectorAll('.shipments-staging-group[data-group-index="0"] tr[data-line-item-id]').forEach(function (sourceRow) {
 				tbody.appendChild(buildStagingRow(sourceRow, groupIndex));
 			});
 			tableElement.appendChild(tbody);
@@ -429,7 +400,7 @@
 		function addGroup() {
 			const groupIndex = stagingContainer.querySelectorAll('.shipments-staging-group').length;
 			const groupElement = document.createElement('div');
-			groupElement.className = 'pane shipments-staging-group';
+			groupElement.className = 'shipments-card shipments-card-new shipments-staging-group';
 			groupElement.setAttribute('data-group-index', groupIndex);
 
 			groupElement.appendChild(buildGroupHeader(groupElement));
@@ -463,6 +434,19 @@
 		});
 
 		const createForm = document.getElementById('shipments-create-form');
+		let createModal = null;
+		document.getElementById('shipments-open-create').addEventListener('click', function () {
+			if (createModal) {
+				createModal.show();
+			} else {
+				// Hidden in the tab until the modal takes it
+				createForm.classList.remove('hidden');
+				createModal = new Garnish.Modal(createForm);
+			}
+		});
+		document.getElementById('shipments-cancel-create').addEventListener('click', function () {
+			createModal.hide();
+		});
 		saveButton.addEventListener('click', function () {
 			if (saveButton.disabled) {
 				return;

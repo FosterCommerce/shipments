@@ -9,7 +9,6 @@ use craft\base\Element;
 use craft\commerce\elements\Order;
 use craft\commerce\Plugin as Commerce;
 use craft\db\Query;
-use craft\db\Table as CraftTable;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\Cp;
@@ -868,10 +867,7 @@ class Shipment extends Element
 		}
 
 		$snapshot = is_string($saved['shippingSnapshot']) ? Json::decode($saved['shippingSnapshot']) : $saved['shippingSnapshot'];
-		$enabled = (new Query())->select('[[enabled]]')->from(CraftTable::ELEMENTS)->where([
-			'[[id]]' => $this->id,
-		])->scalar();
-		if ($this->shippingSnapshot !== $snapshot || $this->enabled !== (bool) $enabled) {
+		if ($this->shippingSnapshot !== $snapshot) {
 			throw new RuntimeException(Craft::t('shipments', 'delivery.errors.bookedShipmentCannotChangeShippingDetailsOrBe'));
 		}
 	}

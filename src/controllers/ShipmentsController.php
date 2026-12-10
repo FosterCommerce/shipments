@@ -188,7 +188,6 @@ class ShipmentsController extends Controller
 		$shipment->service = $this->bodyString('service');
 		$shipment->fulfillmentNotes = $this->bodyString('fulfillmentNotes');
 		$shipment->shippingNotes = $this->bodyString('shippingNotes');
-		$shipment->enabled = (bool) $this->request->getBodyParam('enabled', false);
 		$shipment->setFieldValuesFromRequest('fields');
 
 		$integrationReferences = $this->parseIntegrationReferences();
@@ -265,10 +264,9 @@ class ShipmentsController extends Controller
 			throw new NotFoundHttpException(Craft::t(Plugin::HANDLE, 'error.shipmentNotFound'));
 		}
 
-		// A trashed or disabled shipment's line items don't count toward allocation, so editing
-		// them has no coherent meaning; the edit UI is read-only in that state.
-		if ($shipment->trashed || ! $shipment->enabled) {
-			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.enabledOnly'));
+		// A trashed shipment's line items don't count toward allocation, so the edit UI is read-only for it
+		if ($shipment->trashed) {
+			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.trashedReadOnly'));
 		}
 
 		// Staff may have picked, packed or shipped this shipment's units

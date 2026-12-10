@@ -16,7 +16,7 @@ How to read shipments from front-end templates (and any CP template). Audience: 
 {% endfor %}
 ```
 
-`craft.shipments` returns a `ShipmentQuery`. Chain filters, then `.all()`, `.one()`, `.nth(n)`, `.count()`, or `.exists()` to execute. By default disabled and trashed shipments are excluded; pass `.status(null)` to include disabled, `.trashed(true)` to include soft-deleted.
+`craft.shipments` returns a `ShipmentQuery`. Chain filters, then `.all()`, `.one()`, `.nth(n)`, `.count()`, or `.exists()` to execute. Trashed shipments are excluded by default; pass `.trashed(true)` to get them.
 
 ## Filters
 
@@ -30,7 +30,7 @@ How to read shipments from front-end templates (and any CP template). Audience: 
 | `service(value)`      | `string`, `list<string>`             | Carrier service code as stored on the shipment.                                     |
 | `integrationId(value)`| `int`, `string`, `list<int\|string>` | Filter to shipments that have an integration reference for the given integration id. |
 
-`status(value)` is Craft's standard element-status filter, specialized to also accept the `Status` enum values. Passing `null` includes disabled shipments.
+`status(value)` filters on the `Status` enum values.
 
 Standard `ElementQuery` filters work too: `.id(...)`, `.dateCreated(...)`, `.dateUpdated(...)`, `.trashed(...)`, `.limit(...)`, `.offset(...)`, `.orderBy(...)`, `.search(...)`, `.with(...)`.
 

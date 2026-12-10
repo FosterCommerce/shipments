@@ -134,10 +134,6 @@ class Deliveries extends Component
 				throw new RuntimeException(Craft::t('shipments', 'delivery.errors.cancelledShipmentCannotCreateADelivery'));
 			}
 
-			if (! $shipment->enabled) {
-				throw new RuntimeException(Craft::t('shipments', 'delivery.errors.disabledShipmentCannotCreateADelivery'));
-			}
-
 			$quote = Plugin::getInstance()->shipping->validateForBooking($shipment);
 			$integration = collect($this->getAvailableIntegrations($quote))->firstWhere('uid', $quote->providerUid);
 			if (! $integration instanceof Integration || ! $integration->getProvider() instanceof DeliveryProviderInterface) {

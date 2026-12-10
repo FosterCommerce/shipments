@@ -27,7 +27,7 @@ Pick a new value in **Status**. Add an optional **Status change note** (saved on
 
 **From the order's Shipments tab:**
 
-Click **Manage shipment** on the shipment card.
+Click the shipment's reference on the order's Shipments tab.
 
 **Many shipments at once:**
 
@@ -88,10 +88,9 @@ Admins attach any email to any status-change trigger under **Shipments -> Settin
 
 To change a status without emailing the customer, tick **Suppress emails** on the shipment edit page or in the **Set status** bulk action. This also skips Commerce's order status email if the order moves to Shipped.
 
-## Canceled vs disabled vs deleted
+## Canceled vs deleted
 
 - **`cancelled` status**: the shipment exists and is visible, but won't ship. Its quantity returns to the pool, so another shipment can claim the same line items.
-- **Disabled**: the shipment is paused. Quantity returns to the pool. Re-enabling checks the math.
 - **Deleted / trashed**: hidden from normal views. Quantity returns to the pool. Restore checks the math.
 
-Pick by intent: cancel means "this won't ship and I want the record," disable means "pause this for now," delete means "this was a mistake."
+Pick by intent: cancel means "this won't ship and I want the record," delete means "this was a mistake."

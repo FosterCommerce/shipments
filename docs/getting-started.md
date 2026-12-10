@@ -35,14 +35,14 @@ You now have one shipment.
 The order tab now shows:
 
 - A **NEW** badge (the shipment status) next to the reference.
-- The line items on the shipment, an optional tracking pill, and integration reference pills.
-- **Manage shipment** and **Delete** buttons.
+- The line items on the shipment, each with its quantity, plus any tracking number and integration references.
+- A **Delete** button. The reference links to the shipment's page.
 
 The reference is `{orderReference}-s001`. It's stable, so you can match shipments to outside systems.
 
 ## 5. Change a status
 
-Click **Manage shipment**. The sidebar shows an Enabled lightswitch and creation/update dates. The main area has a single **Status** dropdown (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
+Click the shipment's reference. The sidebar shows the delivery address and creation/update dates. The main area has a single **Status** dropdown (`new -> in_progress -> fulfilled -> shipped`, plus `on_hold` and `cancelled`).
 
 Try this:
 
