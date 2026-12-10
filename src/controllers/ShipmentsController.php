@@ -6,6 +6,9 @@ namespace fostercommerce\shipments\controllers;
 
 use Craft;
 use craft\commerce\elements\Order;
+use craft\commerce\models\Email as CommerceEmail;
+use craft\commerce\models\OrderStatus;
+use craft\commerce\Plugin as Commerce;
 use craft\elements\Address;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\Json;
@@ -13,12 +16,14 @@ use craft\helpers\MoneyHelper;
 use craft\web\Controller;
 use fostercommerce\shipments\base\ControllerBodyParamsTrait;
 use fostercommerce\shipments\base\DeliveryProviderInterface;
+use fostercommerce\shipments\base\ProviderInterface;
 use fostercommerce\shipments\elements\Shipment;
 use fostercommerce\shipments\enums\Status;
 use fostercommerce\shipments\errors\AllocationMismatchException;
 use fostercommerce\shipments\errors\AllocationOverflowException;
 use fostercommerce\shipments\errors\OrderNotCompletedException;
 use fostercommerce\shipments\models\Delivery;
+use fostercommerce\shipments\models\Email;
 use fostercommerce\shipments\models\Integration;
 use fostercommerce\shipments\models\ShippingQuote;
 use fostercommerce\shipments\Plugin;
@@ -79,10 +84,11 @@ class ShipmentsController extends Controller
 			'shipment' => $shipment,
 			'order' => $order,
 			'statusOptions' => Status::labelMap(),
+			'emailingStatuses' => $this->emailingStatuses($plugin),
 			'integrations' => $integrations,
 			'pushableIntegrations' => $pushableIntegrations,
 			'statusHistory' => $statusHistory,
-			'deliveryTab' => $this->deliveryVariables($shipment, $plugin),
+			'deliveryContext' => $this->deliveryVariables($shipment, $plugin),
 			'unallocatedPool' => $plugin->shipmentLineItems->remainingPoolFor($order),
 			'lineItemsLocked' => $plugin->getSettings()->isLockingStatus($shipment->getStatus()),
 			'isSplitOrder' => $plugin->shipments->countActiveForOrder((int) $order->id) > 1,
@@ -171,26 +177,58 @@ class ShipmentsController extends Controller
 			throw new NotFoundHttpException(Craft::t(Plugin::HANDLE, 'error.orderNotFound'));
 		}
 
-		$shipment->trackingNumber = $this->bodyString('trackingNumber');
-		$shipment->trackingUrl = $this->bodyString('trackingUrl');
+		// Reject bad input before quantities save, so a rejected request leaves them unchanged
+		$hasTrackingFields = $this->request->getBodyParam('carrier') !== null;
 		$transitDays = $this->bodyString('transitDays');
 		$parsedTransitDays = $transitDays === null ? null : filter_var($transitDays, FILTER_VALIDATE_INT, [
 			'options' => [
 				'min_range' => 0,
 			],
 		]);
-		if ($parsedTransitDays === false) {
+		if ($hasTrackingFields && $parsedTransitDays === false) {
 			throw new BadRequestHttpException(Craft::t('shipments', 'shipmentEdit.invalidTransitDays'));
 		}
 
-		$shipment->transitDays = $parsedTransitDays;
-		$shipment->carrier = $this->bodyString('carrier');
-		$shipment->service = $this->bodyString('service');
+		$integrationReferences = $this->parseIntegrationReferences();
+
+		// Save quantities first, since saving them reloads the shipment
+		// Outside the outer transaction, so the allocation lock stays held until they commit
+		$changedLineItemQtys = $this->changedLineItemQtys($shipment);
+		if ($changedLineItemQtys !== null) {
+			$lineItemsError = $this->lineItemsEditError($shipment, $changedLineItemQtys, $plugin);
+			if ($lineItemsError === null) {
+				try {
+					$shipment = $plugin->shipments->saveLineItems($shipment, $changedLineItemQtys, Craft::$app->getUser()->getIdentity());
+				} catch (AllocationOverflowException) {
+					$lineItemsError = Craft::t(Plugin::HANDLE, 'error.quantitiesOverAllocate');
+				} catch (Throwable $throwable) {
+					$lineItemsError = $throwable->getMessage();
+				}
+			}
+
+			if ($lineItemsError !== null) {
+				Craft::$app->getSession()->setError($lineItemsError);
+				Craft::$app->getUrlManager()->setRouteParams([
+					'shipment' => $shipment,
+					'id' => $shipmentId,
+				]);
+				return null;
+			}
+		}
+
+		// The tracking fields render only without a carrier label, whose tracking the shipment keeps
+		if ($hasTrackingFields) {
+			$shipment->trackingNumber = $this->bodyString('trackingNumber');
+			$shipment->trackingUrl = $this->bodyString('trackingUrl');
+			$shipment->transitDays = $parsedTransitDays;
+			$shipment->carrier = $this->bodyString('carrier');
+			$shipment->service = $this->bodyString('service');
+		}
+
 		$shipment->fulfillmentNotes = $this->bodyString('fulfillmentNotes');
 		$shipment->shippingNotes = $this->bodyString('shippingNotes');
 		$shipment->setFieldValuesFromRequest('fields');
 
-		$integrationReferences = $this->parseIntegrationReferences();
 		$statusInput = $this->bodyString('status') ?? '';
 		$target = $statusInput !== '' ? Status::tryFrom($statusInput) : null;
 		$willTransition = $target instanceof Status && $statusInput !== $shipment->status;
@@ -235,63 +273,6 @@ class ShipmentsController extends Controller
 
 		Craft::$app->getSession()->setNotice($this->savedNotice($order, $plugin));
 		return $this->redirectToPostedUrl($saved);
-	}
-
-	/**
-	 * Replaces a shipment's line-item allocation from `lineItems[<lineItemId>] = qty` POST rows.
-	 *
-	 * Lowering a quantity frees those units back to the order's unallocated pool; omitting a line item (or qty 0) removes it.
-	 *
-	 * @throws BadRequestHttpException
-	 * @throws NotFoundHttpException
-	 * @throws Throwable
-	 */
-	public function actionSaveLineItems(): ?Response
-	{
-		$this->requirePostRequest();
-		$this->requireAcceptsJson();
-		$this->requirePermission(Plugin::PERMISSION_EDIT);
-
-		$plugin = Plugin::getInstance();
-
-		$idInput = $this->request->getRequiredBodyParam('id');
-		if (! is_numeric($idInput)) {
-			throw new BadRequestHttpException(Craft::t(Plugin::HANDLE, 'error.invalidShipmentId'));
-		}
-
-		$shipment = $plugin->shipments->findById((int) $idInput, includeTrashed: true);
-		if (! $shipment instanceof Shipment) {
-			throw new NotFoundHttpException(Craft::t(Plugin::HANDLE, 'error.shipmentNotFound'));
-		}
-
-		// A trashed shipment's line items don't count toward allocation, so the edit UI is read-only for it
-		if ($shipment->trashed) {
-			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.trashedReadOnly'));
-		}
-
-		// Staff may have picked, packed or shipped this shipment's units
-		if ($plugin->getSettings()->isLockingStatus($shipment->getStatus())) {
-			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedInFulfillment', [
-				'status' => $shipment->getStatusEnum()->label(),
-			]));
-		}
-
-		$postedLineItems = $this->request->getBodyParam('lineItems', []);
-		$lineItemQtys = $this->sanitizeLineItemQtys(is_array($postedLineItems) ? $postedLineItems : []);
-
-		if ($lineItemQtys === []) {
-			return $this->asFailure(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.mustKeepOne'));
-		}
-
-		try {
-			$plugin->shipments->saveLineItems($shipment, $lineItemQtys, Craft::$app->getUser()->getIdentity());
-		} catch (AllocationOverflowException) {
-			return $this->asFailure(Craft::t(Plugin::HANDLE, 'error.quantitiesOverAllocate'));
-		} catch (Throwable $throwable) {
-			return $this->asFailure($throwable->getMessage());
-		}
-
-		return $this->asSuccess(Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.saved'));
 	}
 
 	/**
@@ -494,6 +475,25 @@ class ShipmentsController extends Controller
 	}
 
 	/**
+	 * Statuses whose change sends an email, so the page shows Suppress emails only for them.
+	 *
+	 * @return list<string>
+	 */
+	private function emailingStatuses(Plugin $plugin): array
+	{
+		/** @var Commerce $commerce */
+		$commerce = Commerce::getInstance();
+		$advancedOrderStatus = $commerce->getOrderStatuses()->getOrderStatusByHandle((string) $plugin->getSettings()->autoAdvanceOrderStatusHandle);
+		$orderStatusSendsEmail = $advancedOrderStatus instanceof OrderStatus
+			&& collect($advancedOrderStatus->getEmails())->contains(static fn (CommerceEmail $commerceEmail): bool => $commerceEmail->enabled);
+
+		$emailingStatuses = array_filter(Status::cases(), static fn (Status $status): bool => ($status->advancesOrder() && $orderStatusSendsEmail)
+			|| collect($plugin->transitionEmails->findForTransition($status))->contains(static fn (Email $email): bool => $email->enabled));
+
+		return array_values(array_map(static fn (Status $status): string => $status->value, $emailingStatuses));
+	}
+
+	/**
 	 * Print the whole full name, since the address format leaves out a middle name.
 	 */
 	private function addressWithFullName(?Address $address): ?Address
@@ -556,6 +556,13 @@ class ShipmentsController extends Controller
 				->pluck('handle')
 				->all(),
 			'providerNames' => $plugin->integrations->getAllIntegrations()->pluck('name', 'uid')->all(),
+			'carrierNames' => $plugin->integrations->getAllIntegrations()->mapWithKeys(static function (Integration $integration): array {
+				$provider = $integration->getProvider();
+
+				return [
+					$integration->uid => $provider instanceof ProviderInterface ? $provider::displayName() : $integration->name,
+				];
+			})->all(),
 			'quoteCosts' => collect($quotes)->mapWithKeys(static function (ShippingQuote $quote) use ($plugin, $shipment): array {
 				$price = $plugin->shipping->getQuotePrice($shipment, $quote);
 
@@ -611,6 +618,52 @@ class ShipmentsController extends Controller
 		}
 
 		return $sanitized;
+	}
+
+	/**
+	 * @param array<int, int> $lineItemQtys
+	 */
+	private function lineItemsEditError(Shipment $shipment, array $lineItemQtys, Plugin $plugin): ?string
+	{
+		// A trashed shipment's line items don't count toward allocation
+		if ($shipment->trashed) {
+			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.trashedReadOnly');
+		}
+
+		// Staff may have picked, packed or shipped this shipment's units
+		if ($plugin->getSettings()->isLockingStatus($shipment->getStatus())) {
+			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.lockedInFulfillment', [
+				'status' => $shipment->getStatusEnum()->label(),
+			]);
+		}
+
+		if ($lineItemQtys === []) {
+			return Craft::t(Plugin::HANDLE, 'shipmentEdit.lineItems.mustKeepOne');
+		}
+
+		return null;
+	}
+
+	/**
+	 * @return array<int, int>|null lineItemId => qty when the posted quantities differ from the saved ones
+	 */
+	private function changedLineItemQtys(Shipment $shipment): ?array
+	{
+		$postedLineItems = $this->request->getBodyParam('lineItems');
+		if (! is_array($postedLineItems)) {
+			return null;
+		}
+
+		$savedLineItemQtys = [];
+		foreach ($shipment->getLineItems() as $shipmentLineItem) {
+			$savedLineItemQtys[(int) $shipmentLineItem->lineItemId] = (int) $shipmentLineItem->qty;
+		}
+
+		$postedLineItemQtys = $this->sanitizeLineItemQtys($postedLineItems);
+		ksort($savedLineItemQtys);
+		ksort($postedLineItemQtys);
+
+		return $postedLineItemQtys === $savedLineItemQtys ? null : $postedLineItemQtys;
 	}
 
 	/**

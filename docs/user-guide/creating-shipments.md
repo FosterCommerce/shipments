@@ -45,21 +45,19 @@ Available when [Verbb Postie](https://verbb.io/craft-plugins/postie) is installe
 
 ## Manual staging
 
-Open any completed order's **🚚 Shipments** tab. If the order has line items that aren't on a shipment yet, you see a **Create shipments** section with:
+Open any completed order's **🚚 Shipments** tab. If the order has line items that aren't on a shipment yet, the tab shows ⚠️ instead of 🚚, and a yellow box lists them with their quantities. Click its **Create shipments** button to open the form:
 
-- A pre-filled group claiming every remaining unit, or the split the rules engine suggested.
-- A **Qty in group** input per line item that still has quantity left.
-- A running **Remaining** counter per line item.
+- One new shipment holds every remaining unit, or the split the rules engine suggested.
+- Each line item has a quantity input, with how many remain beside it ("of 3").
+- **Split into another shipment** adds another shipment; **Remove** takes one away.
 
-Each line item shows its SKU and options under its description, here and on the shipment's pages, so line items that share a description can be told apart. Options whose names start with `_` are hidden.
+Each line item shows its SKU and options under its description, here and on the shipment's page, so line items that share a description can be told apart. Options whose names start with `_` are hidden.
 
-Totals across all groups must match the remaining pool exactly. Over-allocate one line item or under-allocate another, and the Save button stays disabled.
-
-To split across multiple shipments, click **Add another shipment group** and spread the quantities. Remove a group with **Remove group**.
+Totals across the new shipments must match what remains exactly. Until they do, the form says how many items are left to place or how many are over, and the create button stays disabled. The button names how many shipments it creates.
 
 ### Concurrency
 
-Two admins staging the same order at the same time queue up behind a lock. The second save reads the pool *after* the first one commits, so it can't double-allocate. The second admin sees a "Staging totals don't match remaining quantity yet" error. Reload the page and the first admin's shipments are already there.
+Two admins staging the same order at the same time queue up behind a lock. The second save reads the pool *after* the first one commits, so it can't double-allocate. The second admin's save fails with an error. Reload the page and the first admin's shipments are already there.
 
 ### Reference collisions
 
@@ -97,6 +95,6 @@ Turning **Order requires shipping** off, or an order moving into an ignored stat
 
 ## Deleting a shipment
 
-**Delete** on the shipment's box, or in the shipment page's gear menu, moves the shipment to the trash. It disappears from the tab, and its quantity returns to the unallocated pool. The tab offers to restore trashed shipments. Restoring checks that the order still has that quantity free, and fails if other shipments took it in the meantime.
+**Delete** on the shipment's box, or in the shipment page's gear menu, moves the shipment to the trash. It disappears from the tab, and its quantity returns to the unallocated pool. A bar under the shipments restores trashed ones. Restoring checks that the order still has that quantity free, and fails if other shipments took it in the meantime.
 
 A trashed shipment keeps its history and integration references.

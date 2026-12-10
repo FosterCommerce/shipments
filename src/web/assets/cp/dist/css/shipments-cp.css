@@ -91,9 +91,10 @@
 
 .shipments-create-modal .body {
 	flex: 1 1 auto;
+	overflow-y: auto;
 }
 
-/* "of 3" drops under the input when the modal is narrow */
+/* "of 3" wraps under the input when the modal is narrow */
 .shipments-staging-qty-cell {
 	width: 1%;
 	text-align: end;
@@ -103,10 +104,6 @@
 	.shipments-staging-qty-cell {
 		white-space: nowrap;
 	}
-}
-
-.shipments-create-modal .body {
-	overflow-y: auto;
 }
 
 .shipments-create-intro {
@@ -177,7 +174,8 @@
 	gap: 6px;
 }
 
-.shipments-card table.shipments-card-line-items {
+/* Separates the table from a header bar before it, since the box's own border covers the rest */
+.shipments-card-header:not(.hidden) + table.shipments-card-line-items {
 	border-top: var(--input-border);
 }
 
@@ -211,8 +209,6 @@
 	border-top: var(--input-border);
 }
 
-
-
 .shipments-buttons-row {
 	margin-top: 0.75em;
 }
@@ -239,46 +235,284 @@
 	margin-right: 4px;
 }
 
-/* Side-by-side field rows on the shipment edit page. Craft's `.flex` helper alone
-   leaves children touching; this gives us predictable horizontal gap + vertical
-   rhythm between rows. */
-.shipments-field-row {
-	display: flex;
-	gap: 1em;
-	margin-bottom: 24px;
+/* The shipment as one package: how it ships, then its packages and items */
+.shipments-package-header {
+	min-height: 40px;
+	background-color: var(--gray-100);
 }
 
-.shipments-field-row > .flex-grow {
-	flex: 1 1 0;
+.shipments-package-subheading {
+	padding: 6px 10px;
+	border-top: var(--input-border);
+	background-color: var(--gray-050);
+	color: var(--fg-subtle);
+	font-size: 11px;
+	font-weight: bold;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+
+.shipments-package-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 8px 10px;
+	border-top: var(--input-border);
+}
+
+.shipments-package-row-main {
+	flex: 1;
 	min-width: 0;
 }
 
-.shipments-field-row > .flex-grow > .field {
+.shipments-package-row-end {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 4px 8px;
+	max-width: 50%;
+	text-align: end;
+	white-space: nowrap;
+}
+
+.shipments-package-row-end > .smalltext {
+	flex-basis: 100%;
+}
+
+.shipments-package-row .shipments-line-item-qty {
+	width: 5em;
+}
+
+.shipments-package-show-all {
+	display: block;
+	width: 100%;
+	padding: 8px 10px;
+	border: 0;
+	border-top: var(--input-border);
+	background: none;
+	color: var(--link-color);
+	text-align: start;
+	cursor: pointer;
+}
+
+.shipments-package-note,
+.shipments-package-problem,
+.shipments-package-tracking-fields {
+	margin: 0;
+	padding: 8px 10px;
+	border-top: var(--input-border);
+}
+
+.shipments-package-problem {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.shipments-package-problem p {
+	margin: 0;
+}
+
+.shipments-package-problem.error {
+	background-color: var(--red-050);
+}
+
+.shipments-package-problem.warning {
+	background-color: var(--yellow-050);
+	color: var(--fg-color);
+}
+
+.shipments-package-tracking-fields {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+	align-items: start;
+	gap: 12px 16px;
+}
+
+/* The grid gap spaces the fields, in place of Craft's stacked-field margin */
+.shipments-package-tracking-fields > .field {
+	margin: 0;
+}
+
+/* Craft sizes number inputs by `size`, which widens the column past the card */
+.shipments-package-tracking-fields > .field {
+	min-width: 0;
+}
+
+.shipments-package-tracking-fields input.text {
+	width: 100%;
+}
+
+/* The actions move under the title once the card is too narrow for both */
+.shipments-package-header {
+	flex-wrap: wrap;
+	row-gap: 8px;
+}
+
+.shipments-package-header .shipments-card-title {
+	flex: 1 1 240px;
+}
+
+.shipments-package-document {
+	font-size: 12px;
+}
+
+.shipments-package-header-actions {
+	display: flex;
+	flex-shrink: 0;
+	margin-inline-start: auto;
+	align-items: center;
+	gap: 8px;
+}
+
+.shipments-package-locked {
+	margin-inline-start: 6px;
+	padding: 1px 6px;
+	border-radius: var(--radius-sm, 3px);
+	background-color: var(--gray-200);
+	color: var(--fg-color);
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.shipments-package-subheading .info {
+	text-transform: none;
+	letter-spacing: normal;
+	font-weight: normal;
+}
+
+/* White, so the header is the card's only shaded band */
+.shipments-package-footer {
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	gap: 4px 16px;
+	border-top: var(--input-border);
+	background-color: var(--white);
+	color: var(--fg-subtle);
+}
+
+.shipments-package-footer strong {
+	color: var(--fg-color);
+}
+
+.shipments-package-footer #shipments-save-line-items {
+	margin-inline-start: auto;
+}
+
+.shipments-package-cancelled > :not(.shipments-package-footer) {
+	opacity: 0.6;
+}
+
+.shipments-earlier-deliveries {
+	margin-top: 16px;
+}
+
+.shipments-earlier-deliveries > summary {
+	cursor: pointer;
+	color: var(--fg-subtle);
+}
+
+.shipments-earlier-deliveries .shipments-package-tracking {
+	text-decoration: line-through;
+}
+
+#delivery {
+	margin-top: 24px;
+}
+
+.shipments-package-icon {
+	flex: 0 0 auto;
+	width: 18px;
+	height: 18px;
+	color: var(--fg-subtle);
+}
+
+.shipments-package-tracking {
+	font-family: var(--code-font);
+	font-size: 0.95em;
+}
+
+/* Shipment page sections */
+.shipments-status-row {
+	align-items: center;
+	gap: 16px;
+}
+
+.shipments-status-note {
+	margin-top: 8px;
+}
+
+/* Matches Craft's field instructions, for a section's intro and notes */
+.shipments-instructions {
+	margin: 0 0 5px;
+	color: var(--fg-subtle);
+}
+
+.shipments-instructions p {
+	margin: 0;
+}
+
+/* Spaced like Craft's field label and instructions */
+h2 + .shipments-instructions {
+	margin-top: -10px;
+}
+
+/* Stacks a site's address notes under the address, since the sidebar field lays out as a row */
+.shipments-address {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.shipments-address p {
+	margin: 0;
+}
+
+/* The section's own spacing follows the pickup date field */
+#delivery .field {
 	margin-bottom: 0;
+}
+
+#delivery * + .shipments-card,
+#delivery * + .shipments-instructions {
+	margin-top: 16px;
+}
+
+.shipments-rates-row {
+	align-items: center;
+	gap: 8px;
+}
+
+.shipments-create-delivery {
+	margin-top: 16px;
+}
+
+.shipments-unallocated-row {
+	background-color: var(--gray-050);
 }
 
 /* Integration-references repeater on the shipment edit page. */
 .shipments-integration-reference {
-	border: 1px solid #e5e5e5;
-	padding: 0.75em;
-	margin-top: 0.5em;
-	border-radius: 4px;
+	display: grid;
+	justify-items: start;
+	gap: 16px;
+	margin-top: 10px;
+	padding: 16px;
+	border: var(--input-border);
+	border-radius: var(--radius-lg);
 }
 
-/* Line-item ID hint on the shipment edit page. */
-.shipments-line-item-id-hint {
-	font-size: 0.85em;
+/* The grid gap spaces the fields, in place of Craft's stacked-field margin */
+.shipments-integration-reference > .field {
+	width: 100%;
+	margin: 0;
 }
 
 /* Status-history message under the status label. */
 .shipments-history-message {
 	margin-top: 0.25em;
 	font-size: 0.9em;
-}
-
-/* Line-item membership note. */
-.shipments-membership-note {
-	font-size: 0.85em;
 }
 
 .shipments-attention-section-heading {
@@ -447,27 +681,10 @@
 	margin-top: 12px;
 }
 
-.shipment-delivery-chevron {
-	margin-inline-start: auto;
-	flex-shrink: 0;
-}
-
-.shipment-item-column {
-	width: 35%;
-}
-
-table.data thead th.shipment-measurement-column {
-	white-space: normal;
-}
-
 .shipment-previous-cost {
 	text-decoration: underline dotted;
 	text-underline-offset: 3px;
 	cursor: help;
-}
-
-.shipment-rate-actions {
-	margin-block: 24px;
 }
 
 .shipment-rate-warning {
@@ -477,37 +694,6 @@ table.data thead th.shipment-measurement-column {
 
 .shipment-rate-warning .info.warning:not(:hover)::before {
 	color: var(--red-500);
-}
-
-.pane.shipment-delivery {
-	padding: 0;
-}
-
-.shipment-delivery-summary {
-	cursor: pointer;
-	padding: 0.75rem;
-}
-
-.shipment-delivery-summary > .shipment-delivery-title {
-	margin: 0;
-}
-
-.shipment-delivery-content {
-	padding: 0 0.75rem 0.75rem;
-}
-
-.shipment-document-groups {
-	display: flex;
-	flex-direction: column;
-	gap: 24px;
-}
-
-.bullets.shipment-package-items {
-	margin-inline-start: 24px;
-}
-
-.shipment-delivery[open] > summary > .shipment-delivery-chevron {
-	transform: rotate(180deg);
 }
 
 .shipments-carrier-mapping th {
@@ -526,29 +712,13 @@ table.data thead th.shipment-measurement-column {
 	width: 100%;
 }
 
-.shipment-delivery-documents {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) max-content;
-	align-items: center;
-	gap: 0.75rem;
+
+/* Lines up each label with its value, which Craft does only for a read-only meta block */
+.shipments-integrations-meta > .data {
+	align-items: baseline;
 }
 
-.shipment-delivery-documents > div {
-	min-width: 0;
-}
-
-.shipment-delivery-documents .elements {
-	margin: 0;
-}
-
-.shipment-delivery-documents .elementselect .elements:not(:empty) + .flex {
-	margin-block-start: 0;
-}
-
-.shipment-delivery-documents .status-label {
-	white-space: normal;
-}
-
-.shipment-delivery-documents .shipment-document-type {
-	padding-inline-start: var(--s);
+/* Stacks the push error under the date, since Craft lays the value out as a row */
+.shipments-integrations-meta > .data > .value {
+	display: block;
 }

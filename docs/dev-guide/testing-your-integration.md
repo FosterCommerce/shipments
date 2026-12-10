@@ -78,7 +78,7 @@ curl -X POST 'https://your-site.test/actions/shipments/gateway/handle?integratio
 - HTTP 200 with `{success: true, shipmentId: <id>}` if the webhook resolved to a known shipment and applied an update.
 - HTTP 400 if signature verification fails. Check the log for `shipments` category entries.
 
-Check the shipment's Status history tab: there should be a row with `sourceIntegration` = your integration and `sourceExternalCode` = `SHIPPED_TO_CARRIER`.
+Check the shipment's **History** tab: there should be a row with `sourceIntegration` = your integration and `sourceExternalCode` = `SHIPPED_TO_CARRIER`.
 
 **If the transition didn't happen but the webhook returned 200:** the external code wasn't mapped. Unmapped codes are skipped silently. Add a mapping for the code in the integration's status-mapping editor and resend.
 

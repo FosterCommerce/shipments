@@ -45,7 +45,7 @@ Imagine an ERP that uses `RELEASED`, `PRODUCTION_STAGED`, `SHIPPED_TO_CARRIER`, 
 
 When the ERP sends a webhook with `SHIPPED_TO_CARRIER`, the inbound handler finds this row, sees `shipped`, and changes the shipment. The original code is saved on the history row for audit.
 
-When you click **Push to {integration name}** on a shipment, the outbound pusher looks up the reverse direction and sends the external code that matches your internal one.
+When you click an integration's **Push** button on a shipment, the outbound pusher looks up the reverse direction and sends the external code that matches your internal one.
 
 `CLOSED` has no outbound mapping; the ERP only uses it inbound, which is fine.
 
@@ -63,14 +63,14 @@ The usual flow:
 2. Map a handful of the vendor's most common codes.
 3. Create a test order and stage a shipment.
 4. Use the vendor's webhook tester (most platforms have one) to send a signed sample webhook to `https://your-site.test/actions/shipments/gateway/handle?integration={your-integration-handle}`.
-5. Check that the shipment changed. Check that the **Status history** tab shows the integration as the source and the original external code it sent.
+5. Check that the shipment changed. Check that the **History** tab shows the integration as the source and the original external code it sent.
 6. If nothing changed, the code probably isn't mapped. Add a mapping for it and resend.
-7. For outbound: open a shipment, click **Push to {name}** in the sidebar, and confirm the remote got your payload. Watch the last-push-attempt timestamp and any error message populate on the shipment as the queue runs.
+7. For outbound: open a shipment, click **Push** under its name in the sidebar, and confirm the remote got your payload. Watch the last-push-attempt timestamp and any error message populate on the shipment as the queue runs.
 
 ## Permissions
 
 - `shipments-manageIntegrations`, required to manage integrations and mappings.
-- `shipments-pushShipments`, required to use **Push to {name}**.
+- `shipments-pushShipments`, required to use an integration's **Push** button.
 
 The split lets you give CS agents `viewShipments` only, warehouse leads `editShipments` + `transitionShipments` + `pushShipments`, and the integration engineer `manageIntegrations`.
 

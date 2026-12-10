@@ -26,7 +26,7 @@
 {% endfor %}
 
 {# Fallback to a single group that claims everything when the rules engine produced nothing. #}
-{% set stagingGroups = suggestedGroups|default([])|length ? suggestedGroups : [{}] %}
+{% set stagingGroups = suggestedGroups|length ? suggestedGroups : [{}] %}
 
 {% set nothingToShip = trackedShippable == 'no' %}
 {% set switchIsOn = trackedState == 'active' and not nothingToShip %}
@@ -68,7 +68,6 @@
 			{% if switchIsLocked %}
 				{{ lockedInstructions|t('shipments') }}
 			{% else %}
-				<span class="shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}">{{ 'orderTab.requiresShippingOffHelp'|t('shipments') }}</span>
 				<span class="shipments-show-when-off{% if switchIsOn %} hidden{% endif %}">{{ (showSwitchOffNotice ? 'orderTab.markedNotNeedingShipping' : 'orderTab.requiresShippingOnHelp')|t('shipments') }}</span>
 			{% endif %}
 		</span>
@@ -175,19 +174,19 @@
 
 	{# Restore trashed shipments #}
 	{% if trashedShipmentsCount > 0 and switchIsOn %}
-		<div class="shipments-bar shipments-restore-pane shipments-show-when-on{% if not switchIsOn %} hidden{% endif %}" data-shipments-restore-pane data-order-id="{{ order.id }}">
+		<div class="shipments-bar shipments-restore-pane shipments-show-when-on" data-shipments-restore-pane data-order-id="{{ order.id }}">
 			<span>{{ 'orderTab.trashedShipmentsNotice'|t('shipments', { count: trashedShipmentsCount }) }}</span>
-			<button type="button" class="btn small" id="shipments-restore-button">{{ 'orderTab.restoreShipments'|t('shipments', { count: trashedShipmentsCount }) }}</button>
+			<button type="button" class="btn small" id="shipments-restore-button">{{ 'orderTab.restoreShipments'|t('shipments') }}</button>
 		</div>
 	{% endif %}
 
 	{# Create shipments, in a modal opened from the waiting items. No `<form>`, since Commerce's
 	   order page is already one; the button posts with `Craft.sendActionRequest`. #}
 	{% if isUnderAllocated %}
-		<div id="shipments-create-form" class="modal shipments-create-modal hidden" data-order-id="{{ order.id }}">
+		<div id="shipments-create-form" class="modal shipments-create-modal hidden" data-order-id="{{ order.id }}" aria-labelledby="shipments-create-heading">
 			<div class="body">
-				<h2 class="shipments-section-heading">{{ 'orderTab.createShipments'|t('shipments') }}</h2>
-				{% if suggestedGroups|default([])|length %}
+				<h2 class="shipments-section-heading" id="shipments-create-heading">{{ 'orderTab.createShipments'|t('shipments') }}</h2>
+				{% if suggestedGroups|length %}
 					<p class="smalltext light shipments-create-intro">{{ 'orderTab.staging.autoStagedNotice'|t('shipments') }}</p>
 				{% endif %}
 
@@ -206,10 +205,11 @@
 										<tr data-line-item-id="{{ row.lineItem.id }}" data-remaining-qty="{{ row.remainingQty }}">
 											<td>{% include 'shipments/_includes/line-item-cell' with { lineItem: row.lineItem } only %}</td>
 											<td class="shipments-staging-qty-cell">
+												{# Unnamed, so the order page's form ignores the modal's inputs #}
 												<input type="number" class="text shipments-staging-qty" min="0" max="{{ row.remainingQty }}" step="1"
-													name="groups[{{ groupIndex }}][{{ row.lineItem.id }}]" value="{{ suggestedQty }}"
+													value="{{ suggestedQty }}"
 													data-line-item-id="{{ row.lineItem.id }}"
-													aria-label="{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}">
+													aria-label="{{ 'orderTab.staging.qtyFor'|t('shipments', { item: row.lineItem.description ?: row.lineItem.sku }) }}">
 												<span class="light">{{ 'orderTab.staging.ofRemaining'|t('shipments', { count: row.remainingQty }) }}</span>
 											</td>
 										</tr>

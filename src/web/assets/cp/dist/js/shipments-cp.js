@@ -25,6 +25,8 @@
 	document.addEventListener('DOMContentLoaded', function () {
 		initRemoveShipmentButtons();
 		initStagingGroups();
+		initStatusNote();
+		initManualTracking();
 		initLineItemsEditor();
 		initPushIntegrationButtons();
 		initIntegrationReferencesRepeater();
@@ -34,14 +36,14 @@
 		initDeliveryMethod();
 		initCreateDeliveryButton();
 		initCopyDeliveryResponse();
-		initVoidDeliveryConfirmation();
+		initPackageShowAll();
 		initSettingsAddRuleButtons();
 	});
 
 	function initShipDateAutosave() {
 		let saveTimer = null;
 
-		// Listen on the tab, since saving the date replaces the input
+		// Listen on the Rates container, since saving the date replaces the input
 		// Wait for a pause, since typing a date fires change on each digit
 		$('#delivery').on('change', '[data-shipments-ship-date]', function () {
 			clearTimeout(saveTimer);
@@ -67,7 +69,6 @@
 				});
 				$('#delivery').html(response.data.deliveryHtml);
 				initDeliveryMethod();
-				initCopyDeliveryResponse();
 			} catch (error) {
 				$date.val($date.prop('defaultValue'));
 				$date.prop('disabled', false);
@@ -79,12 +80,13 @@
 		}
 	}
 
-	function initVoidDeliveryConfirmation() {
-		document.querySelectorAll('form[data-void-confirm]').forEach(form => {
-			form.addEventListener('submit', event => {
-				if (!window.confirm(form.dataset.voidConfirm)) {
-					event.preventDefault();
-				}
+	// Long item and package lists show their first rows until expanded
+	function initPackageShowAll() {
+		document.querySelectorAll('.shipments-package-show-all').forEach(showAllButton => {
+			showAllButton.addEventListener('click', () => {
+				const overflow = showAllButton.previousElementSibling;
+				overflow.classList.toggle('hidden');
+				[showAllButton.textContent, showAllButton.dataset.showFewer] = [showAllButton.dataset.showFewer, showAllButton.textContent];
 			});
 		});
 	}
@@ -125,6 +127,10 @@
 				});
 				prepared.innerHTML = response.data.html;
 				saved = radio.value;
+				const bookButton = document.querySelector('button[form="shipment-delivery-create"]');
+				if (bookButton) {
+					bookButton.textContent = Craft.t('shipments', 'delivery.bookWith', {carrier: radio.dataset.carrier});
+				}
 			} catch (error) {
 				radios.forEach(input => { input.checked = input.value === saved; });
 				Craft.cp.displayError(error?.response?.data?.message || Craft.t('shipments', 'delivery.couldNotSaveMethod'));
@@ -181,9 +187,34 @@
 		});
 	}
 
-	// Line-items editor on the shipment edit page: posts the current quantities so the service
-	// can split or rebalance the shipment in place. Reloads on success so the freed pool, the
-	// order-allocation badge, and the line-item maxes all reflect the new state.
+	function initManualTracking() {
+		document.querySelector('.shipments-show-manual-tracking')?.addEventListener('click', function () {
+			document.getElementById('shipments-manual-tracking').classList.remove('hidden');
+			document.getElementById('carrier').focus();
+		});
+	}
+
+	// The note and Suppress emails apply to a status change, so they show only once the status differs
+	function initStatusNote() {
+		const statusSelect = document.querySelector('select[data-saved-status]');
+		if (!statusSelect) {
+			return;
+		}
+		const statusNote = document.getElementById('statusMessage');
+		const suppressEmails = document.querySelector('.shipments-suppress-emails');
+		const emailingStatuses = JSON.parse(statusSelect.dataset.emailingStatuses);
+		statusSelect.addEventListener('change', function () {
+			const isChanged = statusSelect.value !== statusSelect.dataset.savedStatus;
+			const sendsEmail = isChanged && emailingStatuses.includes(statusSelect.value);
+			statusNote.classList.toggle('hidden', !isChanged);
+			suppressEmails.classList.toggle('hidden', !sendsEmail);
+			if (!sendsEmail) {
+				document.getElementById('suppressEmails').checked = false;
+			}
+		});
+	}
+
+	// The page's Save applies quantities, so the card's button shows once one changes and submits the page
 	function initLineItemsEditor() {
 		const saveButton = document.getElementById('shipments-save-line-items');
 		const editor = document.getElementById('shipments-line-items-editor');
@@ -191,28 +222,15 @@
 			return;
 		}
 
+		editor.addEventListener('input', function () {
+			const isChanged = Array.from(editor.querySelectorAll('input.shipments-line-item-qty')).some(function (qtyInput) {
+				return qtyInput.value !== qtyInput.defaultValue;
+			});
+			saveButton.classList.toggle('hidden', !isChanged);
+		});
+
 		saveButton.addEventListener('click', function () {
-			saveButton.disabled = true;
-
-			const lineItems = {};
-			editor.querySelectorAll('input.shipments-line-item-qty').forEach(function (qtyInput) {
-				lineItems[qtyInput.getAttribute('data-line-item-id')] = qtyInput.value;
-			});
-
-			Craft.sendActionRequest('POST', 'shipments/shipments/save-line-items', {
-				data: { id: saveButton.getAttribute('data-shipment-id'), lineItems: lineItems },
-			}).then(function (response) {
-				const responseBody = response?.data ?? {};
-				if (responseBody.message) {
-					Craft.cp.displayNotice(responseBody.message);
-				}
-				markMainFormClean();
-				window.location.reload();
-			}).catch(function (error) {
-				saveButton.disabled = false;
-				const errorBody = error?.response?.data ?? {};
-				Craft.cp.displayError(errorBody.message || Craft.t('shipments', 'error.couldNotSaveLineItems'));
-			});
+			Craft.cp.submitPrimaryForm();
 		});
 	}
 
@@ -284,10 +302,6 @@
 			const groups = stagingContainer.querySelectorAll('.shipments-staging-group');
 			groups.forEach(function (groupElement, groupIndex) {
 				groupElement.setAttribute('data-group-index', groupIndex);
-				groupElement.querySelectorAll('input.shipments-staging-qty').forEach(function (qtyInput) {
-					const lineItemId = qtyInput.getAttribute('data-line-item-id');
-					qtyInput.setAttribute('name', 'groups[' + groupIndex + '][' + lineItemId + ']');
-				});
 				groupElement.querySelector('.shipments-staging-group-header').classList.toggle('hidden', groups.length <= 1);
 			});
 		}
@@ -337,7 +351,6 @@
 			const headerElement = document.createElement('div');
 			headerElement.className = 'shipments-card-header shipments-staging-group-header';
 
-
 			const removeButton = document.createElement('button');
 			removeButton.type = 'button';
 			removeButton.className = 'btn small shipments-remove-group';
@@ -371,10 +384,9 @@
 			qtyInput.min = '0';
 			qtyInput.max = String(remaining);
 			qtyInput.step = '1';
-			qtyInput.name = 'groups[' + groupIndex + '][' + lineItemId + ']';
 			qtyInput.value = '0';
 			qtyInput.setAttribute('data-line-item-id', lineItemId);
-			qtyInput.setAttribute('aria-label', Craft.t('shipments', 'shipmentEdit.lineItems.qty'));
+			qtyInput.setAttribute('aria-label', sourceRow.querySelector('input.shipments-staging-qty').getAttribute('aria-label'));
 			const ofRemaining = document.createElement('span');
 			ofRemaining.className = 'light';
 			ofRemaining.textContent = ' ' + Craft.t('shipments', 'orderTab.staging.ofRemaining', { count: remaining });
@@ -439,7 +451,7 @@
 			if (createModal) {
 				createModal.show();
 			} else {
-				// Hidden in the tab until the modal takes it
+				// Hidden in the tab until the modal shows it
 				createForm.classList.remove('hidden');
 				createModal = new Garnish.Modal(createForm);
 			}

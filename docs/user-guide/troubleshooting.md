@@ -23,15 +23,14 @@ Check:
 1. Trashed shipments don't count. Restore one from the order's Shipments tab, or create a new shipment for the remaining quantity.
 2. If the math looks wrong, check **Shipments -> Settings -> General -> Line item statuses to ignore** and **Product types to ignore**. Line items matching either don't count as unallocated.
 
-## Save button stuck disabled on the staging form
+## Create button stuck disabled in the Create shipments form
 
-The Save button only lights up when every line item's total across all groups equals the remaining quantity exactly. Watch the **Remaining** column per line item; you want it to read `0` for every line item before Save enables.
+The create button turns on only when each line item's quantities across the new shipments add up to what remains. The line under the shipments says what's off:
 
-Common causes:
+- "N more than the order has": lower a quantity. The input that's over shows red.
+- "N items left to place": raise a quantity, or split into another shipment.
 
-- Over-allocated one line item (negative Remaining). Drop the quantity in one of the groups.
-- Under-allocated another (positive Remaining). Add quantity to a group.
-- Added a line item that isn't in the remaining pool. The form shouldn't let you, but stale page state can sneak through; reload.
+If the numbers look right but the button stays off, the page may be stale; reload.
 
 ## Email isn't sending on a status change
 
@@ -59,7 +58,7 @@ Fix: delete the newer shipment first, then restore the original. Or keep the new
 
 ## Integration push fails
 
-Open the shipment's Details tab and look at the last push error. Common messages:
+Open the shipment page and look at the last push error in the sidebar, under the push buttons. Common messages:
 
 - **Authorization error from the remote**: credentials are wrong. Check the integration's settings and env vars.
 - **Signature mismatch on a webhook** (inbound): the webhook secret doesn't match the vendor's configuration.
@@ -100,7 +99,7 @@ To bring the order back, either change its status to one that isn't on the ignor
 
 ## All my shipments went to Canceled at once
 
-The order's status moved into one listed under **Shipments -> Settings -> General -> Order statuses that cancel shipments**. The plugin canceled every shipment on the order that wasn't `shipped` and had no active carrier delivery, and each one's **Status history** tab records the order as the cause.
+The order's status moved into one listed under **Shipments -> Settings -> General -> Order statuses that cancel shipments**. The plugin canceled every shipment on the order that wasn't `shipped` and had no active carrier delivery, and each one's **History** tab records the order as the cause.
 
 To undo it, move the order to a status that isn't on that list. Each shipment the cascade canceled goes back to the status it held before. Shipments that were already canceled stay canceled: the plugin only restores the ones it canceled itself.
 

@@ -9,6 +9,7 @@ use craft\base\Element;
 use craft\commerce\elements\Order;
 use craft\commerce\Plugin as Commerce;
 use craft\db\Query;
+use craft\elements\Address;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\Cp;
@@ -718,6 +719,9 @@ class Shipment extends Element
 			'service' => [
 				'label' => Craft::t(Plugin::HANDLE, 'shipmentEdit.tracking.service'),
 			],
+			'shippingMethodName' => [
+				'label' => Craft::t(Plugin::HANDLE, 'shipmentEdit.tracking.shippingMethod'),
+			],
 			'trackingNumber' => [
 				'label' => Craft::t(Plugin::HANDLE, 'shipmentEdit.tracking.heading'),
 			],
@@ -789,6 +793,11 @@ class Shipment extends Element
 				'attribute' => 'carrier',
 			],
 			[
+				'label' => Craft::t(Plugin::HANDLE, 'shipmentEdit.tracking.shippingMethod'),
+				'orderBy' => '[[shipments_shipments.shippingMethodName]]',
+				'attribute' => 'shippingMethodName',
+			],
+			[
 				'label' => Craft::t(Plugin::HANDLE, 'orderTab.allocationHeading'),
 				'orderBy' => '[[tracked.underAllocated]]',
 				'attribute' => 'orderAllocation',
@@ -811,7 +820,30 @@ class Shipment extends Element
 	 */
 	protected static function defineSearchableAttributes(): array
 	{
-		return ['reference', 'trackingNumber', 'carrier', 'service', 'fulfillmentNotes', 'shippingNotes'];
+		return ['reference', 'trackingNumber', 'carrier', 'service', 'shippingMethodName', 'shippingAddress', 'fulfillmentNotes', 'shippingNotes'];
+	}
+
+	protected function searchKeywords(string $attribute): string
+	{
+		if ($attribute !== 'shippingAddress') {
+			return parent::searchKeywords($attribute);
+		}
+
+		$address = $this->getOrder()?->getShippingAddress();
+		if (! $address instanceof Address) {
+			return '';
+		}
+
+		return implode(' ', array_filter([
+			$address->fullName,
+			$address->organization,
+			$address->addressLine1,
+			$address->addressLine2,
+			$address->locality,
+			$address->administrativeArea,
+			$address->postalCode,
+			$address->countryCode,
+		]));
 	}
 
 	protected function attributeHtml(string $attribute): string

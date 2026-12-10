@@ -23,14 +23,14 @@ How to read shipments from front-end templates (and any CP template). Audience: 
 | Method                | Accepts                              | Notes                                                                               |
 |-----------------------|--------------------------------------|-------------------------------------------------------------------------------------|
 | `orderId(value)`      | `int`, `string`, `list<int\|string>` | Commerce order id. Pass a list for multiple orders.                                 |
-| `status(value)`       | `string`, `list<string>`             | One of the `Status` enum values (`new`, `in_progress`, `on_hold`, `fulfilled`, `shipped`, `cancelled`). |
+| `shipmentStatus(value)` | `string`, `list<string>`           | One of the `Status` enum values (`new`, `in_progress`, `on_hold`, `fulfilled`, `shipped`, `cancelled`). |
 | `reference(value)`    | `string`, `list<string>`             | Exact reference match. Supports Craft's `'not foo'` / `['or', 'a', 'b']` forms.    |
 | `trackingNumber(value)`| `string`, `list<string>`            | Exact tracking number.                                                              |
 | `carrier(value)`      | `string`, `list<string>`             | Carrier name as stored on the shipment (e.g. `UPS`, `USPS`).                        |
 | `service(value)`      | `string`, `list<string>`             | Carrier service code as stored on the shipment.                                     |
 | `integrationId(value)`| `int`, `string`, `list<int\|string>` | Filter to shipments that have an integration reference for the given integration id. |
 
-`status(value)` filters on the `Status` enum values.
+Filter by status with `shipmentStatus()`. Craft's `status()` has no effect, since shipments don't use Craft's enabled and disabled statuses.
 
 Standard `ElementQuery` filters work too: `.id(...)`, `.dateCreated(...)`, `.dateUpdated(...)`, `.trashed(...)`, `.limit(...)`, `.offset(...)`, `.orderBy(...)`, `.search(...)`, `.with(...)`.
 
@@ -60,7 +60,7 @@ After `with(['shipments'])`, `order.shipments` returns the eager-loaded list wit
 
 Direct properties read straight from the row:
 
-- `id`, `enabled`, `dateCreated`, `dateUpdated` (standard element properties)
+- `id`, `dateCreated`, `dateUpdated` (standard element properties)
 - `orderId`, `reference`, `number`
 - `status` (string code)
 - `trackingNumber`, `trackingUrl`, `carrier`, `service`, `fulfillmentNotes`, `shippingNotes`

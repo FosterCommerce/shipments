@@ -1,0 +1,14 @@
+{# A line item's name and status, then its SKU and options on one line #}
+<div class="shipments-card-item-name">
+	{{ lineItem.description ?: lineItem.snapshot.title ?? lineItem.sku ?: lineItem.id }}
+	{% if lineItem.lineItemStatus %}{{ lineItem.lineItemStatus.labelHtml|raw }}{% endif %}
+</div>
+{% set showSku = lineItem.sku and lineItem.description %}
+{% set optionsHtml %}{% include 'shipments/_includes/line-item-options' with { lineItem: lineItem } only %}{% endset %}
+{% if showSku or optionsHtml|trim %}
+	<div class="smalltext light">
+		{%- if showSku %}<code>{{ lineItem.sku }}</code>{% endif -%}
+		{%- if showSku and optionsHtml|trim %} · {% endif -%}
+		{{ optionsHtml|trim|raw }}
+	</div>
+{% endif %}

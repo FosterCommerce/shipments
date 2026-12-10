@@ -37,6 +37,7 @@ use fostercommerce\shipments\elements\db\ShipmentQuery;
 use fostercommerce\shipments\elements\Shipment;
 use fostercommerce\shipments\enums\Status;
 use fostercommerce\shipments\enums\TrackedOrderState;
+use fostercommerce\shipments\enums\TrackedOrderUnderAllocated;
 use fostercommerce\shipments\events\RegisterShipmentRulesEvent;
 use fostercommerce\shipments\events\ShipmentStatusChangedEvent;
 use fostercommerce\shipments\gql\interfaces\elements\Shipment as ShipmentGqlInterface;
@@ -858,12 +859,23 @@ class Plugin extends \craft\base\Plugin
 			return;
 		}
 
+		// A warning icon, on the same test as the Attention page, for items still waiting on a shipment
+		$trackedOrderRecord = $this->trackedOrders->findForOrderId($order->id);
+		$needsShipments = $order->isCompleted
+			&& ! $this->trackedOrders->isOrderStatusIgnored($order)
+			&& $trackedOrderRecord?->state === TrackedOrderState::Active->value
+			&& $trackedOrderRecord->underAllocated === TrackedOrderUnderAllocated::Yes->value;
+		$icon = $needsShipments ? '⚠️' : '🚚';
+
 		$count = count($this->shipments->findByOrderId($order->id));
 		$label = $count > 0
 			? Craft::t(self::HANDLE, 'orderTab.tabLabelWithCount', [
+				'icon' => $icon,
 				'count' => $count,
 			])
-			: Craft::t(self::HANDLE, 'orderTab.tabLabel');
+			: Craft::t(self::HANDLE, 'orderTab.tabLabel', [
+				'icon' => $icon,
+			]);
 
 		$tabs = $event->variables['tabs'];
 		if (! is_array($tabs)) {
