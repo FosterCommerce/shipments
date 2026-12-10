@@ -18,6 +18,67 @@
 
 {% import "_includes/forms" as forms %}
 
+{# One shipment's card: header, actions and its line items #}
+{% macro shipmentCard(shipment, orderLineItemsById) %}
+	{% set statusEnum = shipment.statusEnum %}
+	<div class="shipments-card">
+		<div class="shipments-card-header">
+			<div class="shipments-card-title">
+				<a href="{{ shipment.cpEditUrl }}" class="shipments-card-reference">{{ shipment.reference }}</a>
+				<span class="status-label {{ statusEnum.color() }}"><span class="status {{ statusEnum.color() }}"></span><span class="status-label-text">{{ statusEnum.label() }}</span></span>
+				{% if shipment.trackingNumber %}
+					<span class="light">
+						{{ 'shipmentEdit.tracking.heading'|t('shipments') }}
+						{% if shipment.trackingUrl %}
+							<a href="{{ shipment.trackingUrl }}" target="_blank" rel="noreferrer">{{ shipment.trackingNumber }}</a>
+						{% else %}
+							{{ shipment.trackingNumber }}
+						{% endif %}
+					</span>
+				{% endif %}
+				{% for reference in shipment.integrationReferences %}
+					{% set referenceSource = reference.getSource() %}
+					{% set referenceUrl = reference.getResolvedUrl() %}
+					<span class="light">
+						{{ referenceSource ? referenceSource.name : ('settings.integrations.integrationNumber'|t('shipments', { id: reference.integrationId })) }}
+						{% if referenceUrl %}
+							<a href="{{ referenceUrl }}" target="_blank" rel="noreferrer">{{ reference.externalId }}</a>
+						{% else %}
+							{{ reference.externalId }}
+						{% endif %}
+					</span>
+				{% endfor %}
+			</div>
+			<div class="shipments-card-actions">
+				<button type="button" class="btn small shipments-remove-shipment" data-shipment-id="{{ shipment.id }}" data-reference="{{ shipment.reference }}">{{ 'common.delete'|t('shipments') }}</button>
+			</div>
+		</div>
+
+		{% if shipment.lineItems|length %}
+			<table class="data fullwidth shipments-card-line-items">
+				<tbody>
+					{% for shipmentLineItem in shipment.lineItems %}
+						{% set matchedLineItem = orderLineItemsById['id' ~ shipmentLineItem.lineItemId] ?? null %}
+						<tr>
+							<td>
+								{% if matchedLineItem %}
+									{% include 'shipments/_includes/line-item-cell' with { lineItem: matchedLineItem } only %}
+								{% else %}
+									<code>{{ 'shipmentEdit.lineItems.lineItemNumber'|t('shipments', { id: shipmentLineItem.lineItemId }) }}</code>
+								{% endif %}
+							</td>
+							<td class="thin nowrap" aria-label="{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}">× {{ shipmentLineItem.qty }}</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		{% else %}
+			<p class="light smalltext shipments-card-empty">{{ 'shipmentEdit.lineItems.none'|t('shipments') }}</p>
+		{% endif %}
+	</div>
+{% endmacro %}
+
+
 {% set unallocated = [] %}
 {% for lineItem in order.getLineItems() %}
 	{% set remaining = unallocatedPool[lineItem.id] ?? 0 %}
@@ -104,10 +165,12 @@
 	{% endif %}
 
 	{# Existing shipments #}
+	{% set canceledShipments = shipments|filter(shipment => shipment.status == 'cancelled') %}
+	{% set liveShipments = shipments|filter(shipment => shipment.status != 'cancelled') %}
 	{% if shipments|length %}
 		<div class="shipments-saved">
 		<h2 class="shipments-section-heading">
-			{{ 'nav.shipments'|t('shipments') }} ({{ shipments|length }})
+			{{ 'nav.shipments'|t('shipments') }}{% if liveShipments|length %} ({{ liveShipments|length }}){% endif %}
 			{% if order.isCompleted and not unallocated|length and not ignoredCount %}<span class="smalltext light shipments-all-placed">{{ 'orderTab.allAllocated'|t('shipments') }}</span>{% endif %}
 		</h2>
 
@@ -116,64 +179,19 @@
 			{% set orderLineItemsById = orderLineItemsById|merge({('id' ~ orderLineItem.id): orderLineItem}) %}
 		{% endfor %}
 
-		{% for shipment in shipments %}
-			{% set statusEnum = shipment.statusEnum %}
-			<div class="shipments-card">
-				<div class="shipments-card-header">
-					<div class="shipments-card-title">
-						<a href="{{ shipment.cpEditUrl }}" class="shipments-card-reference">{{ shipment.reference }}</a>
-						<span class="status-label {{ statusEnum.color() }}"><span class="status {{ statusEnum.color() }}"></span><span class="status-label-text">{{ statusEnum.label() }}</span></span>
-						{% if shipment.trackingNumber %}
-							<span class="light">
-								{{ 'shipmentEdit.tracking.heading'|t('shipments') }}
-								{% if shipment.trackingUrl %}
-									<a href="{{ shipment.trackingUrl }}" target="_blank" rel="noreferrer">{{ shipment.trackingNumber }}</a>
-								{% else %}
-									{{ shipment.trackingNumber }}
-								{% endif %}
-							</span>
-						{% endif %}
-						{% for reference in shipment.integrationReferences %}
-							{% set referenceSource = reference.getSource() %}
-							{% set referenceUrl = reference.getResolvedUrl() %}
-							<span class="light">
-								{{ referenceSource ? referenceSource.name : ('settings.integrations.integrationNumber'|t('shipments', { id: reference.integrationId })) }}
-								{% if referenceUrl %}
-									<a href="{{ referenceUrl }}" target="_blank" rel="noreferrer">{{ reference.externalId }}</a>
-								{% else %}
-									{{ reference.externalId }}
-								{% endif %}
-							</span>
-						{% endfor %}
-					</div>
-					<div class="shipments-card-actions">
-						<button type="button" class="btn small shipments-remove-shipment" data-shipment-id="{{ shipment.id }}" data-reference="{{ shipment.reference }}">{{ 'common.delete'|t('shipments') }}</button>
-					</div>
-				</div>
-
-				{% if shipment.lineItems|length %}
-					<table class="data fullwidth shipments-card-line-items">
-						<tbody>
-							{% for shipmentLineItem in shipment.lineItems %}
-								{% set matchedLineItem = orderLineItemsById['id' ~ shipmentLineItem.lineItemId] ?? null %}
-								<tr>
-									<td>
-										{% if matchedLineItem %}
-											{% include 'shipments/_includes/line-item-cell' with { lineItem: matchedLineItem } only %}
-										{% else %}
-											<code>{{ 'shipmentEdit.lineItems.lineItemNumber'|t('shipments', { id: shipmentLineItem.lineItemId }) }}</code>
-										{% endif %}
-									</td>
-									<td class="thin nowrap" aria-label="{{ 'shipmentEdit.lineItems.qty'|t('shipments') }}">× {{ shipmentLineItem.qty }}</td>
-								</tr>
-							{% endfor %}
-						</tbody>
-					</table>
-				{% else %}
-					<p class="light smalltext shipments-card-empty">{{ 'shipmentEdit.lineItems.none'|t('shipments') }}</p>
-				{% endif %}
-			</div>
+		{% for shipment in liveShipments %}
+			{{ _self.shipmentCard(shipment, orderLineItemsById) }}
 		{% endfor %}
+
+		{# List canceled shipments apart, since they no longer cover their items #}
+		{% if canceledShipments|length %}
+			<details class="shipments-card shipments-canceled-shipments">
+				<summary class="shipments-card-header">{{ 'orderTab.canceledCount'|t('shipments', { count: canceledShipments|length }) }}</summary>
+				{% for shipment in canceledShipments %}
+					{{ _self.shipmentCard(shipment, orderLineItemsById) }}
+				{% endfor %}
+			</details>
+		{% endif %}
 		</div>
 	{% endif %}
 

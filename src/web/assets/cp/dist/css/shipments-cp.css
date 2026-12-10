@@ -408,6 +408,23 @@
 	opacity: 0.6;
 }
 
+.shipments-canceled-shipments {
+	margin-top: 16px;
+	background: var(--gray-050);
+}
+
+.shipments-canceled-shipments > summary {
+	cursor: pointer;
+	color: var(--fg-subtle);
+}
+
+.shipments-canceled-shipments .shipments-card {
+	margin: 0;
+	border-width: 1px 0 0;
+	border-radius: 0;
+	opacity: 0.6;
+}
+
 .shipments-earlier-deliveries {
 	margin-top: 16px;
 }

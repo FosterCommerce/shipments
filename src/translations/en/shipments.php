@@ -301,6 +301,7 @@ return [
 	'orderTab.staging.target' => 'Shipment',
 	'orderTab.staging.newShipment' => 'New shipment',
 	'orderTab.staging.createCount' => '{count, plural, =1{Create # shipment} other{Create # shipments}}',
+	'orderTab.canceledCount' => '{count, plural, =1{# canceled shipment} other{# canceled shipments}}',
 	'orderTab.allAllocated' => 'All items are on a shipment',
 	'orderTab.staging.autoStagedNotice' => 'Grouped by your shipment rules.',
 	'orderTab.staging.removeGroup' => 'Remove',
