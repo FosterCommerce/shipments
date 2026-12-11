@@ -126,7 +126,7 @@ class Plugin extends \craft\base\Plugin
 
 	public bool $hasCpSection = true;
 
-	public string $schemaVersion = '1.5.0';
+	public string $schemaVersion = '1.6.0';
 
 	public static function getInstance(): static
 	{

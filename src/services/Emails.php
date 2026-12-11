@@ -8,6 +8,7 @@ use Craft;
 use craft\base\FieldInterface;
 use craft\commerce\elements\Order;
 use craft\commerce\helpers\Locale;
+use craft\commerce\models\LineItem;
 use craft\db\Query;
 use craft\elements\Address;
 use craft\enums\CmsEdition;
@@ -68,6 +69,7 @@ class Emails extends Component
 	public const TOKENS = [
 		'tokens.group.order' => [
 			'order:reference' => 'tokens.orderReference',
+			'order:number' => 'tokens.orderNumber',
 			'order:date' => 'tokens.orderDate',
 			'order:total' => 'tokens.orderTotal',
 			'order:customerName' => 'tokens.orderCustomerName',
@@ -85,6 +87,7 @@ class Emails extends Component
 			'shipment:trackingNumber' => 'tokens.shipmentTrackingNumber',
 			'shipment:trackingUrl' => 'tokens.shipmentTrackingUrl',
 			'shipment:trackingLink' => 'tokens.shipmentTrackingLink',
+			'shipment:tracking' => 'tokens.shipmentTracking',
 			'shipment:lineItems' => 'tokens.shipmentLineItems',
 		],
 		'tokens.group.site' => [
@@ -92,6 +95,9 @@ class Emails extends Component
 			'site:url' => 'tokens.siteUrl',
 		],
 	];
+
+	// Marks a blank token, so only the line it empties is removed
+	private const BLANK_TOKEN = "\u{2063}";
 
 	/**
 	 * @var Collection<int, Email>|null
@@ -122,6 +128,7 @@ class Emails extends Component
 					'templatePath',
 					'plainTextTemplatePath',
 					'language',
+					'orderCondition',
 					'uid',
 				])
 				->from(Table::EMAILS)
@@ -187,6 +194,7 @@ class Emails extends Component
 		$emailRecord->templatePath = $this->emptyToNull($email->templatePath);
 		$emailRecord->plainTextTemplatePath = $this->emptyToNull($email->plainTextTemplatePath);
 		$emailRecord->language = $email->language;
+		$emailRecord->orderCondition = Json::encode($email->getOrderCondition()->getConfig());
 		$emailRecord->save(false);
 
 		$email->id = $emailRecord->id;
@@ -375,7 +383,8 @@ class Emails extends Component
 		$templatePath = (string) $email->templatePath;
 		// A template path renders the whole email, so a body saved before it was set stays unused
 		// Purified after filling, since a customer's own text in a token can become a link's target
-		$bodyHtml = $templatePath !== '' || $email->body === null ? '' : HtmlPurifier::process($this->fillTokens($email->body, $this->tokenValues($context, $customerRecipients, html: true)));
+		$htmlTokens = array_map(static fn (string $tokenValue): string => $tokenValue === '' ? self::BLANK_TOKEN : $tokenValue, $this->tokenValues($context, $customerRecipients, html: true));
+		$bodyHtml = $templatePath !== '' || $email->body === null ? '' : $this->withoutBlankTokenLines(HtmlPurifier::process($this->fillTokens($email->body, $htmlTokens, self::BLANK_TOKEN)));
 
 		if ($templatePath !== '' && ! $view->doesTemplateExist($templatePath)) {
 			$error = Craft::t(Plugin::HANDLE, 'error.emailTemplateMissing', [
@@ -470,10 +479,20 @@ class Emails extends Component
 
 		$lineItemLines = [];
 		foreach ($shipment->getLineItems() as $shipmentLineItem) {
+			$orderLineItem = $orderLineItems[$shipmentLineItem->lineItemId] ?? null;
 			$savedDescription = $shipmentLineItem->lineItemData['description'] ?? '';
-			$description = ($orderLineItems[$shipmentLineItem->lineItemId] ?? null)?->getDescription() ?? (is_string($savedDescription) ? $savedDescription : '');
-			$lineItemLines[] = "{$shipmentLineItem->qty} × {$description}";
+			$description = $orderLineItem?->getDescription() ?? (is_string($savedDescription) ? $savedDescription : '');
+			$lineItemLine = $escape("{$shipmentLineItem->qty} × {$description}");
+			$optionsText = $orderLineItem instanceof LineItem ? $this->lineItemOptionsText($orderLineItem) : '';
+			if ($optionsText !== '') {
+				$lineItemLine .= $html ? '<br><small>' . Html::encode($optionsText) . '</small>' : "\n  {$optionsText}";
+			}
+
+			$lineItemLines[] = $lineItemLine;
 		}
+
+		$trackingNumber = (string) $shipment->trackingNumber;
+		$trackingNumberHtml = $html && $trackingUrl !== '' ? Html::a(Html::encode($trackingNumber), $trackingUrl) : $escape($trackingNumber);
 
 		$billingAddress = $order->getBillingAddress();
 		$billingAddressHtml = $billingAddress instanceof Address ? Craft::$app->getAddresses()->formatAddress($billingAddress) : '';
@@ -482,6 +501,7 @@ class Emails extends Component
 
 		$values = [
 			'{order:reference}' => $escape($order->reference ?? $order->getShortNumber()),
+			'{order:number}' => $escape($order->number),
 			'{order:date}' => $escape($order->dateOrdered instanceof DateTime ? $formatter->asDate($order->dateOrdered) : ''),
 			'{order:total}' => $escape($order->totalPriceAsCurrency),
 			'{order:customerName}' => $escape($shippingAddress?->fullName ?? $billingAddress?->fullName),
@@ -498,7 +518,11 @@ class Emails extends Component
 			// A bare URL, for a link the editor wrote
 			'{shipment:trackingUrl}' => $escape($trackingUrl),
 			'{shipment:trackingLink}' => $html && $trackingUrl !== '' ? Html::a(Html::encode($trackingUrl), $trackingUrl) : $escape($trackingUrl),
-			'{shipment:lineItems}' => $html ? implode('<br>', array_map(Html::encode(...), $lineItemLines)) : implode("\n", $lineItemLines),
+			// Blank without a tracking number, so one body serves every shipment
+			'{shipment:tracking}' => $trackingNumber === '' ? '' : Craft::t(Plugin::HANDLE, 'emails.trackingNumberLine', [
+				'number' => $trackingNumberHtml,
+			]),
+			'{shipment:lineItems}' => implode($html ? '<br>' : "\n", $lineItemLines),
 			'{site:name}' => $escape($site->getName()),
 			'{site:url}' => $escape($site->getBaseUrl()),
 		];
@@ -508,6 +532,61 @@ class Emails extends Component
 		}
 
 		return $values;
+	}
+
+	/**
+	 * Removes the lines, paragraphs, headings and list items left empty by blank tokens, and keeps blank lines the author typed.
+	 */
+	private function withoutBlankTokenLines(string $html): string
+	{
+		$blank = self::BLANK_TOKEN;
+		$lineBreak = '<br\s*/?>';
+		$inlineTag = '</?(?:strong|em|s|a)\b[^>]*>';
+		// Possessive, since a backtracking failure would return null and send an empty body
+		$blanks = "(?:{$inlineTag}|\s)*+{$blank}(?:{$inlineTag}|\s|{$blank})*+";
+		$block = '(p|li|h[1-6])';
+
+		// Keep the inline tags on a removed line, since a tag's partner can be on another line
+		$inlineTagsIn = static fn (string $removed): string => preg_match_all("#{$inlineTag}#", $removed, $tagMatches) > 0 ? implode('', $tagMatches[0]) : '';
+
+		$html = (string) preg_replace(
+			[
+				"#<{$block}>(?:\s|{$lineBreak})*+{$blanks}(?:\s|{$lineBreak}|{$inlineTag}|{$blank})*+</\\1>#u",
+			],
+			'',
+			$html,
+		);
+		$html = (string) preg_replace_callback_array([
+			"#{$lineBreak}({$blanks})(?={$lineBreak})#u" => static fn (array $lineMatches): string => $inlineTagsIn($lineMatches[1]),
+			"#<{$block}>({$blanks}){$lineBreak}#u" => static fn (array $lineMatches): string => "<{$lineMatches[1]}>" . $inlineTagsIn($lineMatches[2]),
+			"#{$lineBreak}({$blanks})</{$block}>#u" => static fn (array $lineMatches): string => $inlineTagsIn($lineMatches[1]) . "</{$lineMatches[2]}>",
+		], $html);
+
+		// Remove inline pairs and list items left empty, innermost first; our editor wraps item text in a paragraph
+		do {
+			$html = (string) preg_replace(['#<(strong|em|s|a)\b[^>]*></\1>#', '#<(li|ul)>\s*</\1>#'], '', $html, -1, $emptiedCount);
+		} while ($emptiedCount > 0);
+
+		// Strip the percent-encoded marker too, since purifying encodes it in an href
+		return str_replace([$blank, rawurlencode($blank)], '', $html);
+	}
+
+	/**
+	 * Skips option names starting with "_", which mark internal options.
+	 */
+	private function lineItemOptionsText(LineItem $lineItem): string
+	{
+		$optionParts = [];
+		foreach ($lineItem->getOptions() as $optionName => $optionValue) {
+			if (str_starts_with((string) $optionName, '_')) {
+				continue;
+			}
+
+			$optionText = is_string($optionValue) ? $optionValue : Json::encode($optionValue);
+			$optionParts[] = "{$optionName}: {$optionText}";
+		}
+
+		return implode(' · ', $optionParts);
 	}
 
 	/**
@@ -527,12 +606,12 @@ class Emails extends Component
 	/**
 	 * @param array<string, string> $tokenValues
 	 */
-	private function fillTokens(string $text, array $tokenValues): string
+	private function fillTokens(string $text, array $tokenValues, string $deletedFieldValue = ''): string
 	{
 		// Blank for a deleted order field, and left as typed for a mistyped token so the preview shows it
 		return (string) preg_replace_callback(
 			'/\{[a-zA-Z]+:[a-zA-Z0-9:_-]+\}/',
-			static fn (array $tokenMatches): string => $tokenValues[$tokenMatches[0]] ?? (str_starts_with($tokenMatches[0], '{order:field:') ? '' : $tokenMatches[0]),
+			static fn (array $tokenMatches): string => $tokenValues[$tokenMatches[0]] ?? (str_starts_with($tokenMatches[0], '{order:field:') ? $deletedFieldValue : $tokenMatches[0]),
 			$text,
 		);
 	}
@@ -588,13 +667,15 @@ class Emails extends Component
 		$toRaw = $row['to'] ?? null;
 		$bccRaw = $row['bcc'] ?? null;
 		$ccRaw = $row['cc'] ?? null;
-		unset($row['to'], $row['bcc'], $row['cc']);
+		$orderConditionRaw = $row['orderCondition'] ?? null;
+		unset($row['to'], $row['bcc'], $row['cc'], $row['orderCondition']);
 
 		Typecast::properties(Email::class, $row);
 		$email = new Email($row);
 		$email->setTo(is_scalar($toRaw) ? (string) $toRaw : null);
 		$email->setBcc(is_scalar($bccRaw) ? (string) $bccRaw : null);
 		$email->setCc(is_scalar($ccRaw) ? (string) $ccRaw : null);
+		$email->setOrderCondition(is_string($orderConditionRaw) ? $orderConditionRaw : null);
 
 		return $email;
 	}

@@ -190,6 +190,15 @@
 				instructions: 'emails.triggersHelp'|t('shipments'),
 			}, transitionInput) }}
 		{% endif %}
+
+		{% set orderConditionInput %}
+			{{ email.getOrderCondition().getBuilderHtml()|raw }}
+		{% endset %}
+		{{ forms.field({
+			label: 'emails.orderCondition'|t('shipments'),
+			instructions: 'emails.orderConditionHelp'|t('shipments'),
+			errors: email.getErrors('orderCondition'),
+		}, orderConditionInput) }}
 	</div>
 
 	{# Only for someone who can view the shipment it renders #}
@@ -211,6 +220,7 @@
 				<button type="button" class="btn" data-preview="test">{{ 'emails.sendTestButton'|t('shipments', { email: currentUser.email }) }}</button>
 			</div>
 			<p class="error hidden" data-preview="error" role="alert"></p>
+			<p class="warning hidden" data-preview="notice" role="status"></p>
 			<dl class="shipments-preview-headers">
 				<dt>{{ 'emails.previewFrom'|t('shipments') }}</dt>
 				<dd data-preview="from"></dd>

@@ -21,6 +21,7 @@ use fostercommerce\shipments\db\Table;
  * @property ?string $templatePath
  * @property ?string $plainTextTemplatePath
  * @property string $language
+ * @property ?string $orderCondition
  * @property string $dateCreated
  * @property string $dateUpdated
  * @property string $uid

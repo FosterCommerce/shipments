@@ -6,9 +6,12 @@ namespace fostercommerce\shipments\models;
 
 use Craft;
 use craft\base\Model;
+use craft\commerce\elements\conditions\orders\OrderCondition;
 use craft\commerce\elements\Order;
 use craft\commerce\helpers\Locale as LocaleHelper;
+use craft\elements\conditions\ElementConditionInterface;
 use craft\helpers\App;
+use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\web\View;
 use fostercommerce\shipments\Plugin;
@@ -20,6 +23,7 @@ use yii\base\InvalidArgumentException;
  * @property ?string $to
  * @property ?string $bcc
  * @property ?string $cc
+ * @property ElementConditionInterface|string|array<array-key, mixed>|null $orderCondition
  */
 class Email extends Model
 {
@@ -53,6 +57,41 @@ class Email extends Model
 	private ?string $_bcc = null;
 
 	private ?string $_cc = null;
+
+	private ?ElementConditionInterface $_orderCondition = null;
+
+	public function getOrderCondition(): ElementConditionInterface
+	{
+		$condition = $this->_orderCondition ?? new OrderCondition();
+		$condition->mainTag = 'div';
+		$condition->name = 'orderCondition';
+
+		return $condition;
+	}
+
+	/**
+	 * @param ElementConditionInterface|string|array<array-key, mixed>|null $condition
+	 */
+	public function setOrderCondition(ElementConditionInterface|string|array|null $condition): void
+	{
+		if ($condition === null || $condition === '' || $condition === []) {
+			$this->_orderCondition = null;
+			return;
+		}
+
+		if (is_string($condition)) {
+			$condition = Json::decodeIfJson($condition);
+		}
+
+		if (! $condition instanceof ElementConditionInterface) {
+			/** @var array{class: class-string<OrderCondition>} $condition */
+			$condition['class'] = OrderCondition::class;
+			$condition = Craft::$app->getConditions()->createCondition($condition);
+		}
+
+		$condition->forProjectConfig = false;
+		$this->_orderCondition = $condition;
+	}
 
 	public function setTo(?string $to): void
 	{

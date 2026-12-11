@@ -86,7 +86,7 @@ Every status change is recorded. Open the shipment page's **History** tab to see
 
 ## Emails on transition
 
-Admins attach any email to any status-change trigger under **Shipments -> Settings -> Emails -> {email} -> Transition triggers**. Multiple emails can share a trigger; every match queues up. See the [emails guide](./emails.md).
+Admins attach any email to any status-change trigger under **Shipments -> Settings -> Emails -> {email} -> Triggers**. Multiple emails can share a trigger. For which emails queue on a status change, see the [emails guide](./emails.md).
 
 To change a status without emailing the customer, tick **Suppress emails** on the shipment edit page or in the **Set status** bulk action. This also skips Commerce's order status email if the order moves to Shipped.
 

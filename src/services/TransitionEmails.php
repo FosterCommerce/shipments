@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace fostercommerce\shipments\services;
 
 use Craft;
+use craft\commerce\elements\Order;
 use craft\db\Query;
 use fostercommerce\shipments\db\Table;
 use fostercommerce\shipments\enums\Status;
@@ -130,9 +131,19 @@ class TransitionEmails extends Component
 			return;
 		}
 
+		// The send job won't send for a trashed order
+		$order = $event->shipment->getOrder();
+		if (! $order instanceof Order) {
+			return;
+		}
+
 		$queue = Craft::$app->getQueue();
 		foreach ($emails as $email) {
 			if (! $email->enabled) {
+				continue;
+			}
+
+			if (! $email->getOrderCondition()->matchElement($order)) {
 				continue;
 			}
 

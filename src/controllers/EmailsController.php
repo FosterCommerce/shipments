@@ -139,7 +139,8 @@ class EmailsController extends Controller
 
 		$error = '';
 		try {
-			$message = Plugin::getInstance()->emails->compose($email, $this->previewContext(), $error);
+			$context = $this->previewContext();
+			$message = Plugin::getInstance()->emails->compose($email, $context, $error);
 		} catch (BadRequestHttpException $badRequestHttpException) {
 			return $this->asFailure($badRequestHttpException->getMessage());
 		}
@@ -156,6 +157,7 @@ class EmailsController extends Controller
 			'subject' => $symfonyEmail->getSubject(),
 			'from' => App::parseEnv((string) $mailSettings->fromName) . ' <' . App::parseEnv((string) $mailSettings->fromEmail) . '>',
 			'html' => (string) $symfonyEmail->getHtmlBody(),
+			'notice' => $this->orderNotMatchedNotice($email, $context),
 		]);
 	}
 
@@ -174,14 +176,18 @@ class EmailsController extends Controller
 		$email = $this->emailFromRequest();
 		/** @var User $currentUser */
 		$currentUser = Craft::$app->getUser()->getIdentity();
-		$error = implode(' ', $email->getFirstErrors());
+		if ($email->hasErrors()) {
+			return $this->asFailure(implode(' ', $email->getFirstErrors()));
+		}
 
 		try {
-			$message = $email->hasErrors() ? null : Plugin::getInstance()->emails->compose($email, $this->previewContext(), $error);
+			$context = $this->previewContext();
 		} catch (BadRequestHttpException $badRequestHttpException) {
-			$message = null;
-			$error = $badRequestHttpException->getMessage();
+			return $this->asFailure($badRequestHttpException->getMessage());
 		}
+
+		$error = '';
+		$message = Plugin::getInstance()->emails->compose($email, $context, $error);
 
 		if ($message === null) {
 			return $this->asFailure($error !== '' ? $error : Craft::t(Plugin::HANDLE, 'emails.testNotSent'));
@@ -198,7 +204,9 @@ class EmailsController extends Controller
 
 		return $this->asSuccess(Craft::t(Plugin::HANDLE, 'emails.testSent', [
 			'email' => $currentUser->email,
-		]));
+		]), [
+			'notice' => $this->orderNotMatchedNotice($email, $context),
+		]);
 	}
 
 	/**
@@ -302,6 +310,8 @@ class EmailsController extends Controller
 		$email->templatePath = $this->bodyString('templatePath');
 		$email->plainTextTemplatePath = $this->bodyString('plainTextTemplatePath');
 		$email->language = $this->bodyString('language') ?? $email->language;
+		$orderCondition = $this->request->getBodyParam('orderCondition');
+		$email->setOrderCondition(is_array($orderCondition) ? $orderCondition : null);
 
 		// Checked here as well as on save, since an invalid language fails the preview
 		$email->validate(['language'], false);
@@ -350,6 +360,14 @@ class EmailsController extends Controller
 			'bcc' => $email->getBcc(false),
 			'replyTo' => $email->replyTo,
 		];
+	}
+
+	/**
+	 * Null when the preview order matches the email's Match order rules.
+	 */
+	private function orderNotMatchedNotice(Email $email, ShipmentEmailContext $context): ?string
+	{
+		return $email->getOrderCondition()->matchElement($context->order) ? null : Craft::t(Plugin::HANDLE, 'emails.previewOrderNotMatched');
 	}
 
 	/**
