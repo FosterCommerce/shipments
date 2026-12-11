@@ -329,10 +329,11 @@ class Shipments extends Component
 	 * CP/API callers should use {@see createFromStagingPost} instead.
 	 *
 	 * @param list<array<int, int>> $allocations
+	 * @param bool $pushToIntegrations false when an integration already has these items under another shipment
 	 * @return list<Shipment>
 	 * @throws Throwable
 	 */
-	public function createFromAllocations(Order $order, array $allocations): array
+	public function createFromAllocations(Order $order, array $allocations, bool $pushToIntegrations = true): array
 	{
 		$plans = [];
 		foreach ($allocations as $allocation) {
@@ -367,8 +368,10 @@ class Shipments extends Component
 			$this->releaseOrderLock((int) $order->id, $ownsOrderLock);
 		}
 
-		foreach ($shipments as $shipment) {
-			$this->queueAutoPushes($shipment, true);
+		if ($pushToIntegrations) {
+			foreach ($shipments as $shipment) {
+				$this->queueAutoPushes($shipment, true);
+			}
 		}
 
 		return $shipments;
