@@ -46,6 +46,7 @@ class Install extends Migration
 			'templatePath' => $this->string(),
 			'plainTextTemplatePath' => $this->string(),
 			'language' => $this->string(50)->notNull()->defaultValue('orderLanguage'),
+			'orderCondition' => $this->text(),
 			'dateCreated' => $this->dateTime()->notNull(),
 			'dateUpdated' => $this->dateTime()->notNull(),
 			'uid' => $this->uid(),

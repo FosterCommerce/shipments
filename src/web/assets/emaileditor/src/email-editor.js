@@ -369,6 +369,7 @@ function initPreview(form) {
 		from: preview.querySelector('[data-preview=from]'),
 	};
 	const error = preview.querySelector('[data-preview=error]');
+	const notice = preview.querySelector('[data-preview=notice]');
 
 	// Only the newest request's response shows, since an older one can arrive after it
 	let latestRequest = 0;
@@ -384,6 +385,8 @@ function initPreview(form) {
 	const show = (ok, json) => {
 		error.classList.toggle('hidden', ok);
 		error.textContent = ok ? '' : json.message ?? json.error ?? '';
+		notice.classList.toggle('hidden', !json.notice);
+		notice.textContent = json.notice ?? '';
 		fields.to.textContent = json.to ?? '';
 		fields.subject.textContent = json.subject ?? '';
 		fields.from.textContent = json.from ?? '';
@@ -400,6 +403,9 @@ function initPreview(form) {
 		}).then(({ ok, json }) => {
 			if (ok) {
 				Craft.cp.displaySuccess(json.message);
+				if (json.notice) {
+					Craft.cp.displayNotice(json.notice);
+				}
 			} else {
 				Craft.cp.displayError(json.message ?? json.error);
 			}
