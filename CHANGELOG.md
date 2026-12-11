@@ -19,7 +19,7 @@
 - An email without a template path renders its body in Craft's HTML email template, as Craft's own messages do.
 - Added `Emails::EVENT_BEFORE_SEND_EMAIL`, which can change a shipment email's recipients or content, or skip it.
 - Added `Emails::EVENT_DEFINE_CUSTOMER_RECIPIENTS`, for changing a Customer email's recipients.
-- Added the `shipments/shipments/reindex` console command, which re-indexes every shipment for search.
+- Added the `shipments/shipments/reindex` console command, which re-indexes every shipment for search and shows its progress.
 - Added `Provider::acceptsLineItemChanges()`, which locks a shipment's items once an integration that can't change them has its reference.
 - Added `Deliveries::recordReported()`, which records a parcel an integration shipped outside Shipments, so the shipment page shows its carrier, tracking, ship time, cost, parcel weight and label like a booked label.
 - A shipment whose integration reported several labels shows each label as a package, with its own tracking, weight, cost and file.

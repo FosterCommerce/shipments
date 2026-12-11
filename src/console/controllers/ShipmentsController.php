@@ -7,6 +7,7 @@ namespace fostercommerce\shipments\console\controllers;
 use Craft;
 use craft\commerce\Plugin as Commerce;
 use craft\console\Controller;
+use craft\helpers\Console;
 use fostercommerce\shipments\elements\Shipment;
 use fostercommerce\shipments\Plugin;
 use yii\console\ExitCode;
@@ -49,18 +50,25 @@ class ShipmentsController extends Controller
 	public function actionReindex(): int
 	{
 		$search = Craft::$app->getSearch();
+		$allShipmentIds = Shipment::find()->ids();
+		$shipmentCount = count($allShipmentIds);
 		$indexedCount = 0;
 
+		Console::startProgress(0, $shipmentCount, 'Indexing shipments ');
+
 		// Indexes without saving, so save listeners and integration pushes stay quiet
-		foreach (array_chunk(Shipment::find()->ids(), 100) as $shipmentIds) {
+		foreach (array_chunk($allShipmentIds, 100) as $shipmentIds) {
 			/** @var list<Shipment> $shipments */
 			$shipments = Shipment::find()->id($shipmentIds)->all();
 			foreach ($shipments as $shipment) {
 				$search->indexElementAttributes($shipment);
 				$indexedCount++;
 			}
+
+			Console::updateProgress($indexedCount, $shipmentCount);
 		}
 
+		Console::endProgress();
 		$this->stdout("Indexed {$indexedCount} shipment(s).\n");
 
 		return ExitCode::OK;
